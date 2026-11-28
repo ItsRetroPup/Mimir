@@ -102,6 +102,22 @@ internal val licenseEntries = listOf(
         licenseAsset = "Mimir-MIT.txt",
     ),
     LicenseEntry(
+        name = "Apache Commons Compress",
+        version = "1.27.1",
+        use = LicenseUse.Tool(AppSection.Zipper),
+        license = "Apache-2.0",
+        sourceUrl = "https://github.com/apache/commons-compress",
+        licenseAsset = "Commons-Compress-Apache-2.0.txt",
+    ),
+    LicenseEntry(
+        name = "XZ for Java",
+        version = "1.10",
+        use = LicenseUse.Tool(AppSection.Zipper),
+        license = "0BSD",
+        sourceUrl = "https://github.com/tukaani-project/xz-java",
+        licenseAsset = "XZ-for-Java-0BSD.txt",
+    ),
+    LicenseEntry(
         name = "CHDMan (MAME)",
         use = LicenseUse.Tool(AppSection.ChdMan),
         license = "GPL-2.0-or-later",

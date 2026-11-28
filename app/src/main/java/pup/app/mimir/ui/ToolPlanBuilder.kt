@@ -61,7 +61,7 @@ class ToolPlanBuilder(
             ToolMode.RomZipper -> {
                 val entries = repository.scanTree(rootUri = romUri, onFileScanned = onFileScanned, shouldStop = shouldStop)
                 onProgressLabel(strings.plural(R.plurals.scan_checking_zip, entries.size, entries.size))
-                RomZipperPlanner.buildPlan(entries)
+                RomZipperPlanner.buildPlan(entries, state.romArchiveFormat)
             }
 
             ToolMode.Converter -> if (state.selectedConverterTool == ConverterTool.Chd) {

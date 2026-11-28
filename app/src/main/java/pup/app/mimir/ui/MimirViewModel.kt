@@ -29,6 +29,7 @@ import pup.app.mimir.domain.ChdPlanner
 import pup.app.mimir.domain.ChdSystem
 import pup.app.mimir.domain.ConverterTool
 import pup.app.mimir.domain.FileOperation
+import pup.app.mimir.domain.RomArchiveFormat
 import pup.app.mimir.domain.FrontendPreset
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.PatchException
@@ -51,7 +52,8 @@ data class MimirUiState(
     val vitaSearchResults: List<pup.app.mimir.domain.VitaApp> = emptyList(),
     val addedVitaShortcuts: Map<String, String> = emptyMap(),
     val selectedMode: ToolMode = ToolMode.MultiDiscOrganizer,
-    val selectedPreset: FrontendPreset = FrontendPreset.EsDe,
+    val selectedPreset: FrontendPreset = FrontendPreset.Other,
+    val romArchiveFormat: RomArchiveFormat = RomArchiveFormat.Zip,
     /** CD for NetherSX2 or DVD for ARMSX2, picked in the convert dialog when PS2 games are queued. */
     val ps2DiscType: ChdDiscType = ChdDiscType.Cd,
     val selectedConverterTool: ConverterTool = ConverterTool.Chd,
@@ -314,6 +316,20 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
     fun updatePreset(preset: FrontendPreset) {
         _uiState.update {
             it.copy(selectedPreset = preset, previewPlan = null, selectedChangePaths = emptySet(), message = null)
+        }
+    }
+
+    fun updateRomArchiveFormat(format: RomArchiveFormat) {
+        _uiState.update {
+            if (it.isBusy || it.romArchiveFormat == format) return@update it
+            it.copy(
+                romArchiveFormat = format,
+                previewPlan = null,
+                previewCount = 0,
+                selectedChangePaths = emptySet(),
+                conversionReport = null,
+                message = null,
+            )
         }
     }
 
@@ -759,6 +775,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
             else -> current.selectedFolderUri
         } ?: return
         val converter = current.selectedConverterTool.takeIf { plan.mode == ToolMode.Converter }
+        val showsConversionReport = plan.mode == ToolMode.Converter || plan.mode == ToolMode.RomZipper
         viewModelScope.launch(Dispatchers.IO) {
             val cancellation = OperationCancellation()
             activeCancellation = cancellation
@@ -771,7 +788,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                     operationProgressLabel = applyProgressLabel(plan.mode, 0, plan.operations.size),
                     operationProgress = 0f,
                     message = null,
-                    conversionReport = if (plan.mode == ToolMode.Converter) {
+                    conversionReport = if (showsConversionReport) {
                         ConversionReport(completed = 0, total = plan.operations.size)
                     } else {
                         it.conversionReport
@@ -791,7 +808,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             operationProgressLabel = applyProgressLabel(plan.mode, completed, total),
                             operationProgress = completed.toFloat() / total,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsConversionReport) {
                                 ConversionReport(
                                     completed = completed,
                                     total = total,
@@ -842,7 +859,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                             operationProgress = null,
                             currentJobProgress = null,
                             currentJobLabel = null,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsConversionReport) {
                                 ConversionReport(
                                     completed = result.completedOperations,
                                     total = plan.operations.size,
@@ -873,7 +890,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                             operationProgress = null,
                             currentJobProgress = null,
                             currentJobLabel = null,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsConversionReport) {
                                 ConversionReport(
                                     completed = it.conversionReport?.completed ?: 0,
                                     total = plan.operations.size,

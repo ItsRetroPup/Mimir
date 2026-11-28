@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Home
@@ -82,6 +83,7 @@ import pup.app.mimir.domain.ChdDiscType
 import pup.app.mimir.domain.ChdSystem
 import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.ConverterTool
+import pup.app.mimir.domain.RomArchiveFormat
 import pup.app.mimir.domain.FrontendPreset
 import pup.app.mimir.domain.ToolMode
 import pup.app.mimir.domain.VitaApp
@@ -99,6 +101,7 @@ internal fun MimirScreen(
     onPickEsDeSystemFolder: (String) -> Unit,
     onModeSelected: (ToolMode) -> Unit,
     onPresetSelected: (FrontendPreset) -> Unit,
+    onRomArchiveFormatSelected: (RomArchiveFormat) -> Unit,
     onPs2UseDvdChanged: (Boolean) -> Unit,
     onConverterToolSelected: (ConverterTool) -> Unit,
     onDeleteOriginalsChanged: (ConverterTool, Boolean) -> Unit,
@@ -225,7 +228,14 @@ internal fun MimirScreen(
                 },
                 bottomBar = {
                     LegendBar(legend) {
-                        if (tool == null && !onPage) {
+                        if (tool?.converter?.needsProdKeys == true && uiState.nszKeysConfigured) {
+                            FooterLink(
+                                Icons.Outlined.Key,
+                                stringResource(R.string.action_replace_keys),
+                                onClick = onSelectNszKeys,
+                                enabled = !uiState.isBusy,
+                            )
+                        } else if (tool == null && !onPage) {
                             // Each link takes its natural width. When they don't all fit beside the legend with their
                             // labels, they show icons only (see LegendBar). They don't share the space by weight,
                             // which would cut long labels short even when there is room overall.
@@ -281,6 +291,7 @@ internal fun MimirScreen(
                         onSelectEsDeFolder = onSelectEsDeFolder,
                         onPickEsDeSystemFolder = onPickEsDeSystemFolder,
                         onPresetSelected = onPresetSelected,
+                        onRomArchiveFormatSelected = onRomArchiveFormatSelected,
                         onScanHiddenFoldersChanged = onScanHiddenFoldersChanged,
                         onVitaQueryChanged = onVitaQueryChanged,
                         onVitaShortcutFormatSelected = onVitaShortcutFormatSelected,
@@ -306,6 +317,7 @@ internal fun MimirScreen(
             ApplyConfirmationDialog(
                 mode = uiState.selectedMode,
                 converterTool = uiState.selectedConverterTool,
+                archiveFormat = uiState.romArchiveFormat,
                 changeCount = uiState.selectedChangePaths.size,
                 existingOutputCount = uiState.previewPlan?.changes
                     ?.count { it.targetAlreadyExists && it.detailPath in uiState.selectedChangePaths }
@@ -585,6 +597,7 @@ private fun ToolScreen(
     onSelectEsDeFolder: () -> Unit,
     onPickEsDeSystemFolder: (String) -> Unit,
     onPresetSelected: (FrontendPreset) -> Unit,
+    onRomArchiveFormatSelected: (RomArchiveFormat) -> Unit,
     onScanHiddenFoldersChanged: (Boolean) -> Unit,
     onVitaQueryChanged: (String) -> Unit,
     onVitaShortcutFormatSelected: (VitaShortcutFormat) -> Unit,
@@ -646,6 +659,11 @@ private fun ToolScreen(
                         buttonModifier = Modifier.focusRequester(contentFocus),
                     )
                     when (tool.section) {
+                        AppSection.Zipper -> RomArchiveOptions(
+                            selectedFormat = uiState.romArchiveFormat,
+                            enabled = idle,
+                            onSelected = onRomArchiveFormatSelected,
+                        )
                         AppSection.Organizer -> OrganizerOptions(
                             selectedPreset = uiState.selectedPreset,
                             onPresetSelected = onPresetSelected,
@@ -653,7 +671,9 @@ private fun ToolScreen(
                             onScanHiddenFoldersChanged = onScanHiddenFoldersChanged,
                             enabled = idle,
                         )
-                        AppSection.Nsz, AppSection.NspNsz -> NszKeysRow(configured = uiState.nszKeysConfigured, enabled = idle, onSelect = onSelectNszKeys)
+                        AppSection.Nsz, AppSection.NspNsz -> if (!uiState.nszKeysConfigured) {
+                            NszKeysImportRow(enabled = idle, onSelect = onSelectNszKeys)
+                        }
                         else -> Unit
                     }
                 }
@@ -661,7 +681,7 @@ private fun ToolScreen(
         }
         // Status lives under the setup panel, so the scan results start at the top of their column.
         DataPaneProgress(uiState, onStopNow, onStopAfterCurrent)
-        if (uiState.selectedMode == ToolMode.Converter && !uiState.isBusy) {
+        if (idle && (tool.mode == ToolMode.Converter || tool.mode == ToolMode.RomZipper)) {
             uiState.conversionReport?.let { ConversionReportPanel(it) }
         }
         uiState.message?.let { StatusLine(it) }
@@ -840,12 +860,18 @@ private fun ScanResults(
 }
 
 /**
- * A footer link (About Mimir, Language, Stats, Licenses), at the left of the legend bar on home. When the
+ * An action at the left of the legend bar. When the
  * legend bar is short of room ([LegendLeadingMode.Compact]) it shows only its icon, and its label
  * while the cursor is on it.
  */
 @Composable
-private fun FooterLink(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun FooterLink(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val palette = LocalMimirPalette.current
     val mode = LocalLegendLeadingMode.current
     var focused by remember { mutableStateOf(false) }
@@ -862,20 +888,21 @@ private fun FooterLink(icon: ImageVector, label: String, onClick: () -> Unit, mo
         return
     }
     val showLabel = mode == LegendLeadingMode.Full || focused
+    val labelColor = if (enabled) palette.text else palette.textMuted.copy(alpha = 0.5f)
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .focusRing()
             .onFocusChanged { focused = it.hasFocus }
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = if (showLabel) null else label, tint = palette.textMuted, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = if (showLabel) null else label, tint = if (enabled) palette.textMuted else labelColor, modifier = Modifier.size(20.dp))
         if (showLabel) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

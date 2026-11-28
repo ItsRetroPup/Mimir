@@ -56,6 +56,24 @@ class RomZipperPlannerTest {
     }
 
     @Test
+    fun selectsSevenZipAndSkipsOnlyMatchingArchiveTargets() {
+        val entries = listOf(
+            RomEntry("gba/Metroid.gba", "Metroid.gba"),
+            RomEntry("gba/Metroid.zip", "Metroid.zip"),
+            RomEntry("nes/Zelda.nes", "Zelda.nes"),
+            RomEntry("nes/Zelda.7Z", "Zelda.7Z"),
+        )
+
+        val plan = RomZipperPlanner.buildPlan(entries, RomArchiveFormat.SevenZip)
+
+        assertEquals(1, plan.conflicts.size)
+        val operation = plan.operations.single() as FileOperation.ZipFile
+        assertEquals("gba/Metroid.7z", operation.targetPath)
+        assertEquals("Metroid.gba", operation.archiveEntryName)
+        assertEquals(RomArchiveFormat.SevenZip, operation.format)
+    }
+
+    @Test
     fun retainsOperationsOnlyForSelectedChanges() {
         val plan = RomZipperPlanner.buildPlan(
             listOf(
