@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import pup.app.mimir.domain.ChdSystem
 import pup.app.mimir.domain.RomEntry
@@ -84,12 +85,13 @@ class RomTreeRepository(private val context: Context) {
         val root = DocumentFile.fromTreeUri(context, rootUri) ?: return emptyList()
         return buildList {
             walk(
-                node = root,
+                treeUri = root.uri,
+                documentId = DocumentsContract.getDocumentId(root.uri),
                 sourceSegments = emptyList(),
                 outputSegments = emptyList(),
                 collector = this,
                 scanHiddenFolders = scanHiddenFolders,
-                onFileScanned = onFileScanned,
+                counter = FileCounter(onFileScanned),
                 shouldStop = shouldStop,
             )
         }
@@ -105,71 +107,95 @@ class RomTreeRepository(private val context: Context) {
         folderAliases: Set<String>,
         supportedExtensions: Set<String>,
         outputExtension: String = "chd",
-        /** False when several systems share one scan, so a loose file isn't claimed by all of them. */
-        includeLooseFiles: Boolean = true,
         onFileScanned: ((Int) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
     ): List<RomEntry> {
         val root = DocumentFile.fromTreeUri(context, rootUri) ?: return emptyList()
-        // Existing outputs are included so the planner can mark their matching source image as an
-        // overwrite choice. The planner itself only creates operations for supported source types.
-        val scanExtensions = supportedExtensions + outputExtension
-        // When the picked folder is itself the system folder, such as "Nintendo 3DS", scan all of it.
-        val rootIsSystemFolder = SystemFolders.matches(root.name.orEmpty(), folderAliases)
-        return buildList {
-            root.listFiles()
-                .sortedBy { it.name.orEmpty().lowercase() }
-                .forEach { child ->
-                    if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-                    val childName = child.name ?: return@forEach
-                    when {
-                        child.isFile && child.extension() in scanExtensions && (includeLooseFiles || rootIsSystemFolder) -> {
-                            addChdEntry(
-                                child = child,
-                                sourceSegments = emptyList(),
-                                outputSegments = emptyList(),
-                                collector = this,
-                                onFileScanned = onFileScanned,
-                            )
-                        }
-
-                        child.isDirectory && (rootIsSystemFolder || SystemFolders.matches(childName, folderAliases)) -> {
-                            walkChdDirectory(
-                                node = child,
-                                sourceSegments = listOf(childName),
-                                outputSegments = listOf(childName),
-                                supportedExtensions = scanExtensions,
-                                collector = this,
-                                onFileScanned = onFileScanned,
-                                shouldStop = shouldStop,
-                            )
-                        }
-                    }
-                }
-        }
+        val rootId = DocumentsContract.getDocumentId(root.uri)
+        return scanSystemFolders(
+            treeUri = root.uri,
+            rootName = root.name.orEmpty(),
+            rootChildren = listChildren(root.uri, rootId),
+            folderAliases = folderAliases,
+            // Existing outputs are included so the planner can mark their matching source image as an
+            // overwrite choice. The planner itself only creates operations for supported source types.
+            scanExtensions = supportedExtensions + outputExtension,
+            includeLooseFiles = true,
+            counter = FileCounter(onFileScanned),
+            shouldStop = shouldStop,
+        )
     }
 
     /**
-     * Scans every CHD system's folders in one pass of the ROM root, keyed by system. Files loose in
-     * the root count only when the root is itself a system folder, since an .iso alone can't say
-     * which console it is for.
+     * Scans every CHD system's folders, keyed by system. The ROM root is listed once and shared by
+     * every system, since an ES-DE root holds well over a hundred folders. Files loose in the root
+     * count only when the root is itself a system folder, since an .iso alone can't say which
+     * console it is for.
      */
     fun scanChdSystems(
         rootUri: Uri,
         onFileScanned: ((Int) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
     ): Map<ChdSystem, List<RomEntry>> {
-        var scanned = 0
+        val root = DocumentFile.fromTreeUri(context, rootUri) ?: return emptyMap()
+        val rootName = root.name.orEmpty()
+        val rootChildren = listChildren(root.uri, DocumentsContract.getDocumentId(root.uri))
+        // One counter for every system, so the label keeps counting up rather than restarting.
+        val counter = FileCounter(onFileScanned)
         return ChdSystem.entries.associateWith { system ->
-            scanChdTree(
-                rootUri = rootUri,
+            scanSystemFolders(
+                treeUri = root.uri,
+                rootName = rootName,
+                rootChildren = rootChildren,
                 folderAliases = system.folderAliases,
-                supportedExtensions = system.supportedExtensions,
+                scanExtensions = system.supportedExtensions + "chd",
                 includeLooseFiles = false,
-                onFileScanned = onFileScanned?.let { report -> { _: Int -> report(++scanned) } },
+                counter = counter,
                 shouldStop = shouldStop,
             )
         }.filterValues { it.isNotEmpty() }
+    }
+
+    private fun scanSystemFolders(
+        treeUri: Uri,
+        rootName: String,
+        rootChildren: List<TreeNode>,
+        folderAliases: Set<String>,
+        scanExtensions: Set<String>,
+        /** False when several systems share one scan, so a loose file isn't claimed by all of them. */
+        includeLooseFiles: Boolean,
+        counter: FileCounter,
+        shouldStop: (() -> Boolean)?,
+    ): List<RomEntry> {
+        // When the picked folder is itself the system folder, such as "Nintendo 3DS", scan all of it.
+        val rootIsSystemFolder = SystemFolders.matches(rootName, folderAliases)
+        val scanLooseFiles = includeLooseFiles || rootIsSystemFolder
+        return buildList {
+            rootChildren.forEach { child ->
+                if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
+                when {
+                    child.isFile && scanLooseFiles -> {
+                        counter.fileChecked()
+                        if (child.extension in scanExtensions) {
+                            addChdEntry(treeUri, child, rootChildren, emptyList(), emptyList(), this)
+                        }
+                    }
+
+                    child.isDirectory && (rootIsSystemFolder || SystemFolders.matches(child.name, folderAliases)) -> {
+                        walkChdDirectory(
+                            treeUri = treeUri,
+                            documentId = child.documentId,
+                            sourceSegments = listOf(child.name),
+                            outputSegments = listOf(child.name),
+                            supportedExtensions = scanExtensions,
+                            collector = this,
+                            counter = counter,
+                            shouldStop = shouldStop,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /** Keeps the Xbox disc images that still carry a Redump video partition. */
@@ -196,7 +222,8 @@ class RomTreeRepository(private val context: Context) {
         val root = DocumentFile.fromTreeUri(context, rootUri) ?: return emptyMap()
         val entries = buildList {
             walk(
-                node = root,
+                treeUri = root.uri,
+                documentId = DocumentsContract.getDocumentId(root.uri),
                 sourceSegments = emptyList(),
                 outputSegments = emptyList(),
                 collector = this,
@@ -283,116 +310,178 @@ class RomTreeRepository(private val context: Context) {
             ?.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * One file or folder, with everything a scan needs. A whole folder's worth of these comes back
+     * from a single storage query, see [listChildren].
+     */
+    private data class TreeNode(
+        val documentId: String,
+        val name: String,
+        val mimeType: String,
+        val sizeBytes: Long,
+    ) {
+        val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+        val isFile: Boolean get() = !isDirectory && mimeType.isNotEmpty()
+        val extension: String get() = name.substringAfterLast('.', "").lowercase()
+    }
+
+    /** Counts every file a scan looks at, so the progress label moves even before games are found. */
+    private class FileCounter(private val onFileScanned: ((Int) -> Unit)?) {
+        private var checked = 0
+
+        fun fileChecked() {
+            checked++
+            onFileScanned?.invoke(checked)
+        }
+    }
+
+    /**
+     * Lists a folder's children, sorted by name, with one query to Android's storage service.
+     *
+     * DocumentFile makes a separate query every time a name, type or size is read, and sorting by
+     * name reads the name again on every comparison. On an SD card each query is slow, so a folder
+     * of a few hundred files cost thousands of round trips. Asking for all four columns at once
+     * costs one.
+     */
+    private fun listChildren(treeUri: Uri, parentDocumentId: String): List<TreeNode> {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val children = context.contentResolver.query(childrenUri, CHILD_COLUMNS, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+            buildList {
+                while (cursor.moveToNext()) {
+                    val documentId = cursor.getString(idColumn) ?: continue
+                    val name = cursor.getString(nameColumn) ?: continue
+                    add(
+                        TreeNode(
+                            documentId = documentId,
+                            name = name,
+                            mimeType = cursor.getString(mimeColumn).orEmpty(),
+                            sizeBytes = if (cursor.isNull(sizeColumn)) 0L else cursor.getLong(sizeColumn),
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+        // Names are already in memory, so sorting no longer touches storage.
+        return children.sortedBy { it.name.lowercase() }
+    }
+
     private fun walk(
-        node: DocumentFile,
+        treeUri: Uri,
+        documentId: String,
         sourceSegments: List<String>,
         outputSegments: List<String>,
         collector: MutableList<RomEntry>,
         scanHiddenFolders: Boolean = false,
-        onFileScanned: ((Int) -> Unit)? = null,
+        counter: FileCounter = FileCounter(null),
         shouldStop: (() -> Boolean)? = null,
     ) {
         if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-        node.listFiles()
-            .sortedBy { it.name.orEmpty().lowercase() }
-            .forEach { child ->
-                if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-                val childName = child.name ?: return@forEach
-                if (child.isDirectory) {
-                    if (childName.endsWith(".m3u", ignoreCase = true)) return@forEach
-                    if (childName.startsWith(".") && !scanHiddenFolders) return@forEach
-                    walk(
-                        node = child,
-                        sourceSegments = sourceSegments + childName,
-                        outputSegments = if (childName.startsWith(".")) outputSegments else outputSegments + childName,
-                        collector = collector,
-                        scanHiddenFolders = scanHiddenFolders,
-                        onFileScanned = onFileScanned,
-                        shouldStop = shouldStop,
-                    )
-                } else if (child.isFile) {
-                    collector += RomEntry(
-                        relativePath = (outputSegments + childName).joinToString("/"),
-                        fileName = childName,
-                        sourcePath = (sourceSegments + childName).joinToString("/"),
-                        sizeBytes = child.length(),
-                    )
-                    onFileScanned?.invoke(collector.size)
-                }
+        listChildren(treeUri, documentId).forEach { child ->
+            if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
+            val childName = child.name
+            if (child.isDirectory) {
+                if (childName.endsWith(".m3u", ignoreCase = true)) return@forEach
+                if (childName.startsWith(".") && !scanHiddenFolders) return@forEach
+                walk(
+                    treeUri = treeUri,
+                    documentId = child.documentId,
+                    sourceSegments = sourceSegments + childName,
+                    outputSegments = if (childName.startsWith(".")) outputSegments else outputSegments + childName,
+                    collector = collector,
+                    scanHiddenFolders = scanHiddenFolders,
+                    counter = counter,
+                    shouldStop = shouldStop,
+                )
+            } else if (child.isFile) {
+                collector += RomEntry(
+                    relativePath = (outputSegments + childName).joinToString("/"),
+                    fileName = childName,
+                    sourcePath = (sourceSegments + childName).joinToString("/"),
+                    sizeBytes = child.sizeBytes,
+                )
+                counter.fileChecked()
             }
+        }
     }
 
     private fun walkChdDirectory(
-        node: DocumentFile,
+        treeUri: Uri,
+        documentId: String,
         sourceSegments: List<String>,
         outputSegments: List<String>,
         supportedExtensions: Set<String>,
         collector: MutableList<RomEntry>,
-        onFileScanned: ((Int) -> Unit)? = null,
+        counter: FileCounter,
         shouldStop: (() -> Boolean)? = null,
     ) {
         if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-        node.listFiles()
-            .sortedBy { it.name.orEmpty().lowercase() }
-            .forEach { child ->
-                if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-                val childName = child.name ?: return@forEach
-                when {
-                    child.isDirectory -> walkChdDirectory(
-                        node = child,
-                        sourceSegments = sourceSegments + childName,
-                        outputSegments = outputSegments + childName,
-                        supportedExtensions = supportedExtensions,
-                        collector = collector,
-                        onFileScanned = onFileScanned,
-                        shouldStop = shouldStop,
-                    )
+        val children = listChildren(treeUri, documentId)
+        children.forEach { child ->
+            if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
+            when {
+                child.isDirectory -> walkChdDirectory(
+                    treeUri = treeUri,
+                    documentId = child.documentId,
+                    sourceSegments = sourceSegments + child.name,
+                    outputSegments = outputSegments + child.name,
+                    supportedExtensions = supportedExtensions,
+                    collector = collector,
+                    counter = counter,
+                    shouldStop = shouldStop,
+                )
 
-                    child.isFile && child.extension() in supportedExtensions -> addChdEntry(
-                        child = child,
-                        sourceSegments = sourceSegments,
-                        outputSegments = outputSegments,
-                        collector = collector,
-                        onFileScanned = onFileScanned,
-                    )
+                child.isFile -> {
+                    counter.fileChecked()
+                    if (child.extension in supportedExtensions) {
+                        addChdEntry(treeUri, child, children, sourceSegments, outputSegments, collector)
+                    }
                 }
             }
+        }
     }
 
     private fun addChdEntry(
-        child: DocumentFile,
+        treeUri: Uri,
+        child: TreeNode,
+        siblings: List<TreeNode>,
         sourceSegments: List<String>,
         outputSegments: List<String>,
         collector: MutableList<RomEntry>,
-        onFileScanned: ((Int) -> Unit)?,
     ) {
-        val childName = child.name ?: return
         collector += RomEntry(
-            relativePath = (outputSegments + childName).joinToString("/"),
-            fileName = childName,
-            sourcePath = (sourceSegments + childName).joinToString("/"),
-            sizeBytes = chdInputSize(child),
+            relativePath = (outputSegments + child.name).joinToString("/"),
+            fileName = child.name,
+            sourcePath = (sourceSegments + child.name).joinToString("/"),
+            sizeBytes = chdInputSize(treeUri, child, siblings),
         )
-        onFileScanned?.invoke(collector.size)
     }
 
-    private fun DocumentFile.extension(): String =
-        name.orEmpty().substringAfterLast('.', "").lowercase()
-
-    private fun chdInputSize(source: DocumentFile): Long {
-        if (source.extension() != "cue") return source.length()
-        val cueContents = context.contentResolver.openInputStream(source.uri)
+    /** A .cue's size is the size of the tracks it lists, found among the files beside it. */
+    private fun chdInputSize(treeUri: Uri, source: TreeNode, siblings: List<TreeNode>): Long {
+        if (source.extension != "cue") return source.sizeBytes
+        val cueUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, source.documentId)
+        val cueContents = context.contentResolver.openInputStream(cueUri)
             ?.bufferedReader()
             ?.use { it.readText() }
             ?: return 0L
-        val parent = source.parentFile ?: return 0L
+        val sizesByName = siblings.associate { it.name to it.sizeBytes }
         return CUE_FILE_PATTERN.findAll(cueContents)
             .map { it.groupValues[1] }
             .distinct()
-            .sumOf { fileName -> parent.findFile(fileName)?.length() ?: 0L }
+            .sumOf { fileName -> sizesByName[fileName] ?: 0L }
     }
 
     private companion object {
+        val CHILD_COLUMNS = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
         val CUE_FILE_PATTERN = Regex("""(?im)^\s*FILE\s+\"([^\"]+)\"""")
     }
 }

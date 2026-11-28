@@ -36,22 +36,18 @@ class NativeConverterRunner(private val context: Context) {
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
         try {
-            val sourceName = source.name ?: error("Source image has no name.")
-            val stagedSource = File(workspace, sourceName)
-            context.contentResolver.openInputStream(source.uri).use { input ->
-                requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
-                stagedSource.outputStream().use(input::copyTo)
-            }
+            val stagedSource = stageSource(source, workspace, operation, cancellation, onProgress)
+            val converterProgress = onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED)
             val expectedOutput = File(workspace, File(operation.targetPath).name)
             val command = commandFor(operation.tool, executable, stagedSource, workspace, expectedOutput)
             val process = ProcessBuilder(command)
                 .directory(workspace)
                 .redirectErrorStream(true)
                 .start()
-            onProgress?.invoke(0f)
+            converterProgress?.invoke(0f)
             var outputLog = ""
             val logReader = thread(start = true, isDaemon = true) {
-                outputLog = readConverterOutput(process.inputStream, onProgress)
+                outputLog = readConverterOutput(process.inputStream, converterProgress)
             }
             while (process.isAlive) {
                 if (cancellation?.shouldInterruptCurrentOperation() == true) {
@@ -65,7 +61,7 @@ class NativeConverterRunner(private val context: Context) {
             require(process.waitFor() == 0 && expectedOutput.isFile) {
                 "${operation.tool.displayName} failed to convert ${operation.sourcePath}.${if (outputLog.isBlank()) "" else "\n$outputLog"}"
             }
-            onProgress?.invoke(1f)
+            converterProgress?.invoke(1f)
             val retainedOutput = File(context.cacheDir, "converter-output-${UUID.randomUUID()}.${operation.tool.outputExtension}")
             expectedOutput.copyTo(retainedOutput, overwrite = true)
             return ConversionResult(retainedOutput)
@@ -85,14 +81,9 @@ class NativeConverterRunner(private val context: Context) {
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
         try {
-            val sourceName = source.name ?: error("Source package has no name.")
             val startedAt = System.nanoTime()
             Log.i(TAG, "NSZ conversion started: ${operation.sourcePath} (${source.length()} bytes)")
-            val stagedSource = File(workspace, sourceName)
-            context.contentResolver.openInputStream(source.uri).use { input ->
-                requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
-                stagedSource.outputStream().use(input::copyTo)
-            }
+            val stagedSource = stageSource(source, workspace, operation, cancellation, onProgress)
             val expectedOutput = File(workspace, File(operation.targetPath).name)
             val keysFile = File(context.filesDir, "nsz/prod.keys")
             require(keysFile.isFile && keysFile.length() > 0L) {
@@ -104,7 +95,7 @@ class NativeConverterRunner(private val context: Context) {
                 ConverterTool.NspNsz -> "compress_nsp"
                 else -> error("${operation.tool.displayName} does not run in the embedded Python runtime.")
             }
-            val callback = NszConversionCallback(cancellation, onProgress)
+            val callback = NszConversionCallback(cancellation, onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED))
             if (!Python.isStarted()) {
                 Python.start(AndroidPlatform(context))
             }
@@ -139,6 +130,28 @@ class NativeConverterRunner(private val context: Context) {
         } finally {
             workspace.deleteRecursively()
         }
+    }
+
+    /**
+     * Copies the source into the cache workspace, filling the first slice of the progress bar.
+     * Without this, a large image on an SD card sits at 0% for the whole copy.
+     */
+    private fun stageSource(
+        source: DocumentFile,
+        workspace: File,
+        operation: FileOperation.ConvertWithTool,
+        cancellation: OperationCancellation?,
+        onProgress: ((Float) -> Unit)?,
+    ): File {
+        val stagedSource = File(workspace, source.name ?: error("Source image has no name."))
+        val progress = ByteProgress(source.length(), onProgress?.slice(0f, ConversionPhases.STAGED))
+        context.contentResolver.openInputStream(source.uri).use { input ->
+            requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
+            stagedSource.outputStream().use { output ->
+                copyWithProgress(input, output, progress, cancellation?.let { it::shouldInterruptCurrentOperation })
+            }
+        }
+        return stagedSource
     }
 
     private fun commandFor(

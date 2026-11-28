@@ -7,6 +7,8 @@ import androidx.documentfile.provider.DocumentFile
 import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RelativePaths
+import java.io.File
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -99,7 +101,7 @@ class PlanExecutor(private val context: Context) {
                         val target = createFile(root, operation.targetPath)
                         context.contentResolver.openOutputStream(target.uri, "w").use { output ->
                             requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            conversion.output.inputStream().use { input -> input.copyTo(output) }
+                            writeBack(conversion.output, output, onCurrentOperationProgress)
                         }
                         val sourceBytesBefore = conversion.originalSourcePaths
                             .filterNot { sourcePath ->
@@ -142,7 +144,7 @@ class PlanExecutor(private val context: Context) {
                         val target = createFile(root, operation.targetPath)
                         context.contentResolver.openOutputStream(target.uri, "w").use { output ->
                             requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            conversion.output.inputStream().use { input -> input.copyTo(output) }
+                            writeBack(conversion.output, output, onCurrentOperationProgress)
                         }
                         val sourceBytes = sourceSize(root, operation.sourcePath)
                         originalBytes += sourceBytes
@@ -168,6 +170,15 @@ class PlanExecutor(private val context: Context) {
             ?: error("Unable to access selected output folder.")
         val file = root.findRelative(relativePath) ?: error("Missing shortcut: $relativePath")
         require(file.delete()) { "Failed to delete shortcut: $relativePath" }
+    }
+
+    /**
+     * Writes a converted file from the cache back to the ROM folder, filling the last slice of the
+     * bar. Stop isn't checked here, since stopping halfway would leave a broken file behind.
+     */
+    private fun writeBack(output: File, target: OutputStream, onProgress: ((Float) -> Unit)?) {
+        val progress = ByteProgress(output.length(), onProgress?.slice(ConversionPhases.CONVERTED, 1f))
+        output.inputStream().use { input -> copyWithProgress(input, target, progress) }
     }
 
     private fun ensureDirectory(root: DocumentFile, relativePath: String): DocumentFile {
