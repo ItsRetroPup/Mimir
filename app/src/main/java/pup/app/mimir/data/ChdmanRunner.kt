@@ -18,6 +18,7 @@ import kotlin.concurrent.thread
  * directory. Input files are copied into an app-cache workspace because CHDMan accepts filesystem
  * paths while Mimir operates on Storage Access Framework document URIs. That copy plus the output
  * can be tens of gigabytes for a PS3 disc, so the cache's free space is checked before starting.
+ * Progress covers the copy and CHDMan's run; [PlanExecutor] fills the last slice as it writes back.
  */
 class ChdmanRunner(private val context: Context) {
     data class ConversionResult(
@@ -40,11 +41,17 @@ class ChdmanRunner(private val context: Context) {
             val source = root.findRelative(operation.sourcePath)
                 ?: error("Missing source image: ${operation.sourcePath}")
             val inputs = sourceFiles(source)
-            requireCacheSpace(source.name.orEmpty(), inputs.values.sumOf { it.length().coerceAtLeast(0L) })
+            val inputBytes = inputs.values.sumOf { it.length().coerceAtLeast(0L) }
+            requireCacheSpace(source.name.orEmpty(), inputBytes)
             val workspace = File(context.cacheDir, "chdman/${UUID.randomUUID()}")
             require(workspace.mkdirs()) { "Unable to prepare CHDMan workspace." }
             try {
-                inputs.forEach { (fileName, file) -> copyToWorkspace(file, workspace, fileName) }
+                // A 4 GB PS2 image can take minutes to copy off an SD card, so this fills the first
+                // slice of the bar instead of sitting at 0% until CHDMan prints its first percentage.
+                val stagingProgress = ByteProgress(inputBytes, onProgress?.slice(0f, ConversionPhases.STAGED))
+                val shouldStop = cancellation?.let { it::shouldInterruptCurrentOperation }
+                inputs.forEach { (fileName, file) -> copyToWorkspace(file, workspace, fileName, stagingProgress, shouldStop) }
+                val converterProgress = onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED)
                 val stagedFiles = inputs.keys
                 val stagedSource = File(workspace, source.name ?: error("Source image has no name."))
                 val output = File(workspace, File(operation.targetPath).name)
@@ -57,10 +64,10 @@ class ChdmanRunner(private val context: Context) {
                     .directory(workspace)
                     .redirectErrorStream(true)
                     .start()
-                onProgress?.invoke(0f)
+                converterProgress?.invoke(0f)
                 var log = ""
                 val logReader = thread(start = true, isDaemon = true) {
-                    log = readConverterOutput(process.inputStream, onProgress, MAX_LOG_LENGTH)
+                    log = readConverterOutput(process.inputStream, converterProgress, MAX_LOG_LENGTH)
                 }
                 while (process.isAlive) {
                     if (cancellation?.shouldInterruptCurrentOperation() == true) {
@@ -75,7 +82,7 @@ class ChdmanRunner(private val context: Context) {
                 require(process.waitFor() == 0 && output.isFile) {
                     "CHDMan failed to convert ${operation.sourcePath}.${if (log.isBlank()) "" else "\n$log"}"
                 }
-                onProgress?.invoke(1f)
+                converterProgress?.invoke(1f)
 
                 // Both live in the cache, so a rename moves the output without a second full copy.
                 val retainedOutput = File(context.cacheDir, "chdman-output-${UUID.randomUUID()}.chd")
@@ -125,13 +132,19 @@ class ChdmanRunner(private val context: Context) {
         }
     }
 
-    private fun copyToWorkspace(source: DocumentFile, workspace: File, fileName: String) {
+    private fun copyToWorkspace(
+        source: DocumentFile,
+        workspace: File,
+        fileName: String,
+        progress: ByteProgress,
+        shouldStop: (() -> Boolean)?,
+    ) {
         require(!fileName.contains('/') && !fileName.contains('\\')) {
             "CHDMan only supports disc tracks in the same folder as the descriptor: $fileName"
         }
         context.contentResolver.openInputStream(source.uri).use { input ->
             requireNotNull(input) { "Unable to read ${source.name}" }
-            File(workspace, fileName).outputStream().use(input::copyTo)
+            File(workspace, fileName).outputStream().use { output -> copyWithProgress(input, output, progress, shouldStop) }
         }
     }
 
