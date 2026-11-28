@@ -56,6 +56,7 @@ import pup.app.mimir.data.EsDeSystem
 import pup.app.mimir.domain.ChdDiscType
 import pup.app.mimir.domain.ChdSystem
 import pup.app.mimir.domain.FrontendPreset
+import pup.app.mimir.domain.RomArchiveFormat
 import pup.app.mimir.domain.VitaApp
 import pup.app.mimir.domain.VitaShortcutFormat
 
@@ -112,6 +113,24 @@ private fun OptionRow(label: String, detail: String? = null, control: @Composabl
 }
 
 @Composable
+internal fun RomArchiveOptions(
+    selectedFormat: RomArchiveFormat,
+    enabled: Boolean,
+    onSelected: (RomArchiveFormat) -> Unit,
+) {
+    PanelRule()
+    OptionRow(stringResource(R.string.rom_archive_format)) {
+        ChoiceRow(
+            options = RomArchiveFormat.entries,
+            selected = selectedFormat,
+            enabled = enabled,
+            label = { it.displayName },
+            onSelect = onSelected,
+        )
+    }
+}
+
+@Composable
 internal fun OrganizerOptions(
     selectedPreset: FrontendPreset,
     onPresetSelected: (FrontendPreset) -> Unit,
@@ -139,7 +158,7 @@ internal fun OrganizerOptions(
 }
 
 @Composable
-internal fun NszKeysRow(configured: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+internal fun NszKeysImportRow(enabled: Boolean, onSelect: () -> Unit) {
     PanelRule()
     // Stacked rather than side by side: the setup column is narrow, and the detail is a sentence.
     val palette = LocalMimirPalette.current
@@ -147,19 +166,14 @@ internal fun NszKeysRow(configured: Boolean, enabled: Boolean, onSelect: () -> U
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.nsz_keys_title), style = MaterialTheme.typography.titleSmall, color = palette.text)
             Text(
-                stringResource(if (configured) R.string.nsz_keys_configured else R.string.nsz_keys_missing),
+                stringResource(R.string.nsz_keys_missing),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textMuted,
             )
         }
-        val label = stringResource(if (configured) R.string.action_replace_keys else R.string.action_import_keys)
-        if (configured) {
-            OutlinedButton(onClick = onSelect, enabled = enabled, modifier = Modifier.focusRing()) { Text(label, maxLines = 1) }
-        } else {
-            InkButton(onClick = onSelect, enabled = enabled) {
-                Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(label, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-            }
+        InkButton(onClick = onSelect, enabled = enabled) {
+            Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.action_import_keys), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }

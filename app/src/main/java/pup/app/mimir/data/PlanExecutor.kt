@@ -7,10 +7,9 @@ import androidx.documentfile.provider.DocumentFile
 import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RelativePaths
+import pup.app.mimir.domain.RomArchiveFormat
 import java.io.File
 import java.io.OutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 class PlanExecutor(private val context: Context) {
     private val chdmanRunner = ChdmanRunner(context)
@@ -70,18 +69,7 @@ class PlanExecutor(private val context: Context) {
                 is FileOperation.ZipFile -> {
                     val sourceFile = root.findRelative(operation.sourcePath)
                         ?: error("Missing source file: ${operation.sourcePath}")
-                    val target = createFile(root, operation.targetPath)
-                    context.contentResolver.openInputStream(sourceFile.uri).use { input ->
-                        requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
-                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
-                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            ZipOutputStream(output).use { zip ->
-                                zip.putNextEntry(ZipEntry(operation.archiveEntryName))
-                                input.copyTo(zip)
-                                zip.closeEntry()
-                            }
-                        }
-                    }
+                    val target = archiveRom(root, sourceFile, operation, cancellation)
                     val sourceBytes = sourceFile.length().coerceAtLeast(0L)
                     originalBytes += sourceBytes
                     spaceSavedBytes += sourceBytes - target.length()
@@ -163,6 +151,53 @@ class PlanExecutor(private val context: Context) {
             onProgress?.invoke(index + 1, plan.operations.size, spaceSavedBytes, originalBytes)
         }
         ExecutionResult(completedOperations = plan.operations.size, stopped = false, spaceSavedBytes = spaceSavedBytes, originalBytes = originalBytes)
+    }
+
+    private fun archiveRom(
+        root: DocumentFile,
+        source: DocumentFile,
+        operation: FileOperation.ZipFile,
+        cancellation: OperationCancellation?,
+    ): DocumentFile {
+        val checkStopped = {
+            if (cancellation?.shouldInterruptCurrentOperation() == true) throw OperationStoppedException()
+        }
+        val parent = ensureDirectory(root, RelativePaths.parentOf(operation.targetPath))
+        val name = RelativePaths.nameOf(operation.targetPath)
+        require(parent.listFiles().none { it.name.equals(name, ignoreCase = true) }) {
+            "Archive already exists: ${operation.targetPath}"
+        }
+        val target = parent.createFile("application/octet-stream", name)
+            ?: error("Unable to create archive: ${operation.targetPath}")
+        try {
+            require(target.name == name) { "Unable to reserve archive name: ${operation.targetPath}" }
+            context.contentResolver.openInputStream(source.uri).use { input ->
+                requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
+                if (operation.format == RomArchiveFormat.SevenZip) {
+                    // 7z patches its header after compression, so it needs a seekable file.
+                    val stagedArchive = File.createTempFile("rom-", ".7z", context.cacheDir)
+                    try {
+                        RomArchiveWriter.writeSevenZip(input, stagedArchive, operation.archiveEntryName, checkStopped)
+                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                            stagedArchive.inputStream().use { it.copyTo(output) }
+                        }
+                    } finally {
+                        stagedArchive.delete()
+                    }
+                } else {
+                    context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                        requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                        RomArchiveWriter.writeZip(input, output, operation.archiveEntryName, checkStopped)
+                    }
+                }
+            }
+            checkStopped()
+            return target
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
     }
 
     fun deleteOutputFile(rootUri: Uri, relativePath: String): Result<Unit> = runCatching {

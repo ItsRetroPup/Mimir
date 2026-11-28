@@ -136,6 +136,7 @@ class MainActivity : AppCompatActivity() {
                         },
                         onModeSelected = viewModel::updateMode,
                         onPresetSelected = viewModel::updatePreset,
+                        onRomArchiveFormatSelected = viewModel::updateRomArchiveFormat,
                         onPs2UseDvdChanged = viewModel::updatePs2UseDvd,
                         onConverterToolSelected = viewModel::updateConverterTool,
                         onDeleteOriginalsChanged = viewModel::updateDeleteOriginals,

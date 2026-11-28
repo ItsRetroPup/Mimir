@@ -60,11 +60,11 @@ object RomZipperPlanner {
         "z80"
     )
 
-    fun buildPlan(entries: List<RomEntry>): OperationPlan {
+    fun buildPlan(entries: List<RomEntry>, format: RomArchiveFormat = RomArchiveFormat.Zip): OperationPlan {
         val changes = mutableListOf<PlannedChange>()
         val operations = mutableListOf<FileOperation>()
         val conflicts = mutableListOf<String>()
-        val existingPaths = entries.map { it.relativePath }.toSet()
+        val existingPaths = entries.map { it.relativePath.lowercase() }.toSet()
         val reservedPaths = mutableSetOf<String>()
 
         entries
@@ -72,8 +72,9 @@ object RomZipperPlanner {
             .sortedBy { it.relativePath.lowercase() }
             .forEach { entry ->
                 val stemPath = entry.relativePath.substringBeforeLast('.', entry.relativePath)
-                val targetPath = "$stemPath.zip"
-                if (targetPath in existingPaths || !reservedPaths.add(targetPath)) {
+                val targetPath = "$stemPath.${format.extension}"
+                val pathKey = targetPath.lowercase()
+                if (pathKey in existingPaths || !reservedPaths.add(pathKey)) {
                     conflicts += "Skipped ${entry.fileName}: target already exists: $targetPath"
                     return@forEach
                 }
@@ -81,15 +82,17 @@ object RomZipperPlanner {
                     sourcePath = entry.relativePath,
                     targetPath = targetPath,
                     archiveEntryName = entry.fileName,
+                    format = format,
                 )
                 operations += operation
                 changes += PlannedChange(
                     title = entry.fileName,
                     sourceFiles = listOf(entry.relativePath),
                     targetFiles = listOf(targetPath),
-                    detailLabel = "Zip",
+                    detailLabel = format.displayName,
                     detailPath = targetPath,
                     operations = listOf(operation),
+                    sourceSizeBytes = entry.sizeBytes,
                 )
             }
 

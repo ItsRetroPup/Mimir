@@ -20,7 +20,7 @@
     <string name="tool_nsz_to_nsp_description">Décompresse les fichiers .nsz de la Switch en paquets .nsp complets pour les émulateurs qui ne lisent pas le NSZ. Nécessite votre propre fichier prod.keys. Vos fichiers .nsz sont conservés.</string>
     <string name="goal_compress_cartridge_roms">Compresser les ROMs sur cartouche</string>
     <string name="tool_romzipper">RomZipper</string>
-    <string name="tool_romzipper_description">Compresse chaque ROM sur cartouche (Game Boy, GBA, DS, NES, SNES, N64, Mega Drive et plus) dans son propre .zip pour gagner de la place. La plupart des émulateurs ouvrent le zip directement. La ROM non compressée est supprimée.</string>
+    <string name="tool_romzipper_description">Compresse chaque ROM sur cartouche (Game Boy, GBA, DS, NES, SNES, N64, Mega Drive et plus) dans sa propre archive .zip ou .7z pour gagner de la place. La plupart des émulateurs ouvrent le zip directement. La ROM non compressée est supprimée.</string>
     <string name="goal_compress_disc_images">Compresser les images disque</string>
     <string name="tool_chdman">CHDMan</string>
     <string name="tool_chdman_description">Compresse les images disque PS1, PS2, PS3, PSP, Saturn, Dreamcast et Sega CD (.cue/.bin, .gdi, .iso) en un seul fichier .chd par jeu. La compression est sans perte, les jeux fonctionnent donc à l’identique en prenant moins de place.</string>
@@ -68,9 +68,9 @@
         <item quantity="other">%1$d conversions sur %2$d terminées.</item>
     </plurals>
     <plurals name="report_completed_zips">
-        <item quantity="one">%1$d ROM sur %2$d compressée.</item>
-        <item quantity="many">%1$d ROM sur %2$d compressées.</item>
-        <item quantity="other">%1$d ROM sur %2$d compressées.</item>
+        <item quantity="one">%1$d ROM sur %2$d archivée.</item>
+        <item quantity="many">%1$d ROM sur %2$d archivées.</item>
+        <item quantity="other">%1$d ROM sur %2$d archivées.</item>
     </plurals>
     <string name="report_stopped">Arrêté par l\'utilisateur.</string>
     <string name="progress_converting">Conversion de %1$s : %2$d %%</string>

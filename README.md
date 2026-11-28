@@ -9,7 +9,7 @@
 # Mimir
 
 Mimir is an open source Android toolkit for retro handheld owners. It tidies, converts and shrinks
-your game library right on the device. Every tool shows you what it will change before it writes anything.
+your game library right on the device. File-changing workflows show you what will change before you confirm.
 
 ## What Mimir does
 
@@ -22,12 +22,12 @@ your game library right on the device. Every tool shows you what it will change 
   one at its ROM folder, and installs them into ES-DE.
 - **NSZ to NSP:** decompresses Switch `.nsz` files into full `.nsp` packages for emulators that can't
   read NSZ. Needs your own `prod.keys`.
-- **ROM Patcher:** applies an IPS, UPS or BPS patch (a translation, romhack or bug fix) and saves the
-  patched copy next to the ROM, leaving the original as it is.
+- **ROM Patcher:** applies an IPS, UPS or BPS patch (a translation, romhack or bug fix) to a plain or zipped ROM
+  and saves a patched copy in the destination folder you choose.
 
 **Space savers**
-- **RomZipper:** zips cartridge ROMs (Game Boy, GBA, DS, NES, SNES, N64, Genesis and more) one per
-  `.zip`. Most emulators open the zip directly.
+- **RomZipper:** archives cartridge ROMs (Game Boy, GBA, DS, NES, SNES, N64, Genesis and more)
+  as ZIP or 7z, with one ROM per archive.
 - **CHDMan:** compresses PS1, PS2, PS3, PSP, Saturn, Dreamcast and Sega CD disc images into one
   lossless `.chd` per game.
 - **Dolphin RVZ:** compresses GameCube and Wii `.iso` files to `.rvz`, Dolphin's lossless format.
@@ -67,10 +67,13 @@ Current preset support includes:
 
 Current preset behaviour:
 - ES-DE groups multi-disc games into a per-game folder and generates an `.m3u`
-- Other keeps discs in the platform folder and generates an `.m3u`
+- Other (the default) keeps discs in the platform folder and generates an `.m3u`
 
 ### RomZipper
-RomZipper scans ROM subfolders and converts supported ROM formats into `.zip` archives.
+Select ZIP (the default) or 7z before scanning your ROM folder. Review the results and select
+which ROMs to archive. Mimir skips existing targets for the selected format and removes each
+original ROM after writing its archive. The conversion report shows how many ROMs were archived,
+the original and archive totals, and the size difference.
 
 Current supported extensions:
 - Nintendo handheld: `.gb`, `.gbc`, `.gba`, `.nds`
@@ -82,15 +85,17 @@ Current supported extensions:
 - NEC / other Japanese systems: `.pce`, `.sgx`, `.ws`, `.wsc`, `.ngp`, `.ngc`
 - Computer / miscellaneous: `.col`, `.cv`, `.d64`, `.tap`, `.tzx`, `.z80`, `.sna`, `.rom`, `.mx1`, `.mx2`
 
-Zip naming behaviour:
+Archive naming behaviour:
 - strips the original file extension before creating the archive
-- example: `Pokemon.gba` becomes `Pokemon.zip`
+- example: `Pokemon.gba` becomes `Pokemon.zip` or `Pokemon.7z`
 
 ### Converter Tools
 
-Mimir's Converter Tools page provides one scan, review, overwrite, progress, and cancellation flow
-for each supported converter. Every conversion retains the source image unless the CHD delete-source
-option is selected, except Xbox XISO, which replaces each source image with its XISO under the same name.
+Each converter lets you scan a folder, select files, review existing output conflicts, and track
+progress. Existing outputs are deselected by default. You can select them to overwrite after
+confirmation. The conversion report shows completed jobs, original and output sizes, and the size
+difference. Converters offer a **Delete original files** option after successful conversion. Xbox
+XISO always replaces the source image under the same name.
 
 #### CHDMan
 
@@ -103,7 +108,9 @@ Supported system and source formats:
 - Sega Saturn: `.cue`, `.iso`
 - PlayStation Portable: `.iso`
 
-PSP and PS3 always convert as DVD, and the other systems as CD. For PS2, choose CD for NetherSX2 or DVD for ARMSX2.
+CHDMan scans all supported systems together. PSP and PS3 use DVD mode. When the selected
+jobs include PS2 games, choose CD for NetherSX2 or DVD for ARMSX2 at confirmation. The remaining
+systems use CD mode.
 PS3 CHDs load in ARMSX3 1.0.6 and later; an encrypted image keeps using the `.dkey` beside it, which
 Mimir leaves in place. CHDMan works on a copy in internal storage, so a conversion needs free space
 there of about twice the image's size; Mimir checks this before starting.
@@ -157,7 +164,7 @@ Mimir can decompress Nintendo Switch `.nsz` packages to `.nsp`. The converter us
 NSZ 5.0.0 Python package through the embedded Chaquopy Python runtime, with Android ARM64 builds of
 `zstandard` and `pycryptodome`. Select a folder containing `.nsz` files directly or in a Switch subfolder
 (see [System folders](#system-folders)), scan it, and choose the packages to convert. Source `.nsz` files are
-kept after a successful conversion. NSZ requires a user-provided `prod.keys` file; use the
+kept unless you enable **Delete original files**. NSZ requires a user-provided `prod.keys` file; use the
 **Import prod.keys** action on the NSZ to NSP page. Mimir copies the selected file into app-private
 storage so it remains available after restarts and does not depend on the original document
 location.
@@ -172,8 +179,9 @@ own block compressor uses child processes, which Android apps cannot start, so M
 algorithm on a thread pool; the files it writes are byte-for-byte what `nsz -B` writes. After compressing, Mimir runs
 NSZ's quick verify, which decompresses the new file in memory and checks every NCA hash; a file that
 fails is deleted and reported. Select a folder containing `.nsp` files directly or in a Switch subfolder
-(see [System folders](#system-folders)). Source `.nsp` files are kept. Like NSZ to NSP, the package is copied to
-internal storage while it is compressed, so allow free space there of about twice the package's size.
+(see [System folders](#system-folders)). Source `.nsp` files are kept unless you enable **Delete original files**.
+Both Switch tools copy the input package to internal storage while they work. Allow free space
+there of about twice the package's size.
 
 Both Switch converters run entirely on-device. Mimir does not bundle or download Nintendo keys or game
 content. Only use it with keys and content you are legally entitled to use.
@@ -215,24 +223,28 @@ The ES-DE Systems tool downloads the latest Android custom-system definitions fr
 [GlazedBelmont/es-de-android-custom-systems](https://github.com/GlazedBelmont/es-de-android-custom-systems), scans the selected ROM root for ES-DE system folders, lets users relocate each detected system with a folder picker, and installs the resulting `es_systems.xml` and `es_find_rules.xml` under the selected ES-DE folder's `custom_systems` directory. Default entries retain `%ROMPATH%/<system-folder>`; relocated entries use absolute Android storage paths. Restart ES-DE after installation so it reloads the definitions.
 
 ### ROM Patcher
-Pick a ROM and an `.ips`, `.ups` or `.bps` patch. Mimir names the result after the patch (for example
-`Game (Hack).sfc`) and saves it in the ROM's own folder, asking once for access to that folder if
-needed. UPS and BPS checksums are verified, so a damaged patch or one made for a different ROM version
-is reported instead of written. The original ROM is never changed.
+Pick a plain or zipped ROM and an `.ips`, `.ups` or `.bps` patch. Mimir names the result after the
+patch (for example `Game (Hack).sfc`). You can save it beside the original ROM or choose a different
+output folder. For ZIP input, Mimir patches the largest file in the archive and saves the result
+in a new ZIP. UPS and BPS checksums are verified before writing, and the original ROM is kept.
 
 ### Stats
 The Stats link on the home screen shows lifetime totals for the six space savers (RomZipper,
 CHDMan, Dolphin RVZ, Azahar ZCCI, Xbox XISO and NSP to NSZ): space saved, games compressed, and a breakdown per
-tool. Totals are kept on the device across restarts and updates, and counting starts the first time
-Mimir 1.0 runs.
+tool. Totals are kept on the device across restarts and updates. **Reset stats** clears the totals and
+starts a new tracking period after confirmation.
 
-#
+## Requirements
+
+Mimir supports Android 10 (API 29) and later on ARM64 devices. ROM library tools process files
+on-device. ES-DE definition downloads and app update checks use the network.
+
 ## Updates
 
 When Mimir opens it checks the latest [GitHub release](https://github.com/ItsRetroPup/Mimir/releases).
 If it is newer, a dialog lists what's new with **Skip** (ask again next launch), **Skip this
-version** and **Download**. The APK is checked against GitHub's SHA-256 and against the installed
-app's signing key, then Android's installer opens; Android asks once to allow installs from Mimir.
+version** and **Download**. The APK is checked against GitHub's SHA-256 when provided and against the installed
+app's signing key. Android's installer then opens and asks once to allow installs from Mimir.
 Debug builds don't check, since a release can't install over a debug-signed app.
 
 ## Open Source
@@ -244,4 +256,4 @@ https://github.com/ItsRetroPup/Mimir
 
 ## License
 
-MIT. See [LICENSE](/Users/alex/Documents/Mimir/LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -197,6 +197,11 @@ data class ScanResult(
     val discSets: List<DiscGameSet>,
 )
 
+enum class RomArchiveFormat(val extension: String, val displayName: String) {
+    Zip("zip", "ZIP"),
+    SevenZip("7z", "7z"),
+}
+
 sealed interface FileOperation {
     data class CreateDirectory(val relativePath: String) : FileOperation
     data class MoveFile(val sourcePath: String, val targetPath: String) : FileOperation
@@ -205,6 +210,7 @@ sealed interface FileOperation {
         val sourcePath: String,
         val targetPath: String,
         val archiveEntryName: String,
+        val format: RomArchiveFormat = RomArchiveFormat.Zip,
     ) : FileOperation
     data class ConvertToChd(
         val sourcePath: String,

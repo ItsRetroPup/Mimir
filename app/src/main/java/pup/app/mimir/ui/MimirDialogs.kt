@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import pup.app.mimir.R
 import pup.app.mimir.domain.ConverterTool
+import pup.app.mimir.domain.RomArchiveFormat
 import pup.app.mimir.domain.ToolMode
 import pup.app.mimir.domain.VitaApp
 import pup.app.mimir.domain.VitaShortcutFormat
@@ -55,6 +56,7 @@ import pup.app.mimir.domain.VitaShortcutFormat
 internal fun ApplyConfirmationDialog(
     mode: ToolMode,
     converterTool: ConverterTool,
+    archiveFormat: RomArchiveFormat,
     changeCount: Int,
     existingOutputCount: Int,
     deleteOriginalFiles: Boolean,
@@ -82,6 +84,8 @@ internal fun ApplyConfirmationDialog(
             ) {
                 Text(
                     when {
+                        mode == ToolMode.RomZipper ->
+                            pluralStringResource(R.plurals.apply_body_archive, changeCount, changeCount, archiveFormat.displayName)
                         !isConversion -> pluralStringResource(R.plurals.apply_body_changes, changeCount, changeCount)
                         converterTool.replacesSource -> pluralStringResource(R.plurals.apply_body_replace_xiso, changeCount, changeCount)
                         else -> listOfNotNull(

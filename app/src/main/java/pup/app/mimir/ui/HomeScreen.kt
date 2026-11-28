@@ -120,7 +120,7 @@ internal val spaceSavers = listOf(
     ToolEntry(
         R.string.goal_compress_cartridge_roms, R.string.tool_romzipper, R.string.tool_romzipper_description,
         ToolMode.RomZipper, AppSection.Zipper, art = ToolArt.ZipCart,
-        ink = ToolInk(Color(0xFFFFC93C), Color(0xFF9A6B00)), reads = ".gba  .sfc  .nes …", writes = ".zip",
+        ink = ToolInk(Color(0xFFFFC93C), Color(0xFF9A6B00)), reads = ".gba  .sfc  .nes …", writes = ".zip  .7z",
     ),
     ToolEntry(
         R.string.goal_compress_disc_images, R.string.tool_chdman, R.string.tool_chdman_description,

@@ -4,6 +4,22 @@ Mimir shows these notices in the app under **Licenses** in the home screen foote
 (`app/src/main/java/pup/app/mimir/ui/LicensesScreen.kt`). Keep that list and this file in step when
 a tool or dependency is added.
 
+## Apache Commons Compress
+
+RomZipper uses Apache Commons Compress 1.27.1 to write 7z archives.
+
+- Source: https://github.com/apache/commons-compress
+- License: Apache-2.0. The license and notice are included at
+  `app/src/main/assets/licenses/Commons-Compress-Apache-2.0.txt`.
+
+## XZ for Java
+
+RomZipper uses XZ for Java 1.10 for LZMA2 compression in 7z archives.
+
+- Source: https://github.com/tukaani-project/xz-java
+- License: 0BSD. The license is included at
+  `app/src/main/assets/licenses/XZ-for-Java-0BSD.txt`.
+
 ## MAME CHDMan
 
 This app includes an Android ARM64 build of CHDMan from the MAME project.

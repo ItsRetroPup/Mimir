@@ -21,8 +21,9 @@
     <string name="tool_nsz_to_nsp">NSZ to NSP</string>
     <string name="tool_nsz_to_nsp_description">Decompresses Switch .nsz files back into full .nsp packages for emulators that can\'t read NSZ. Needs your own prod.keys. Your .nsz files are kept.</string>
     <string name="goal_compress_cartridge_roms">Compress cartridge ROMs</string>
+    <string name="rom_archive_format">Archive format</string>
     <string name="tool_romzipper">RomZipper</string>
-    <string name="tool_romzipper_description">Zips each cartridge ROM (Game Boy, GBA, DS, NES, SNES, N64, Genesis and more) into its own .zip to save space. Most emulators open the zip directly. The unzipped ROM is removed.</string>
+    <string name="tool_romzipper_description">Compresses each cartridge ROM into its own .zip or .7z archive. Mimir removes the original ROM after writing the archive.</string>
     <string name="goal_compress_disc_images">Compress disc images</string>
     <string name="tool_chdman">CHDMan</string>
     <string name="tool_chdman_description">Compresses PS1, PS2, PS3, PSP, Saturn, Dreamcast and Sega CD disc images (.cue/.bin, .gdi, .iso) into one .chd file per game. Lossless, so games play the same in less space.</string>
@@ -70,8 +71,8 @@
         <item quantity="other">Completed %1$d of %2$d conversions.</item>
     </plurals>
     <plurals name="report_completed_zips">
-        <item quantity="one">Zipped %1$d of %2$d ROM.</item>
-        <item quantity="other">Zipped %1$d of %2$d ROMs.</item>
+        <item quantity="one">Archived %1$d of %2$d ROM.</item>
+        <item quantity="other">Archived %1$d of %2$d ROMs.</item>
     </plurals>
     <string name="report_stopped">Stopped by user.</string>
     <string name="progress_converting">Converting %1$s: %2$d%%</string>
@@ -84,6 +85,10 @@
     <string name="app_logo">Mimir logo</string>
     <string name="apply_title_convert">Convert selected images?</string>
     <string name="apply_title_changes">Apply changes?</string>
+    <plurals name="apply_body_archive">
+        <item quantity="one">Archive %1$d selected ROM as %2$s? Mimir removes the original after writing the archive.</item>
+        <item quantity="other">Archive %1$d selected ROMs as %2$s? Mimir removes each original after writing its archive.</item>
+    </plurals>
     <plurals name="apply_body_changes">
         <item quantity="one">This will apply %1$d planned change to your selected ROM folder. Original files may be moved or removed as shown in the preview, and Mimir cannot undo this action.</item>
         <item quantity="other">This will apply %1$d planned changes to your selected ROM folder. Original files may be moved or removed as shown in the preview, and Mimir cannot undo this action.</item>
@@ -135,8 +140,8 @@
         <item quantity="other">%1$d multi-disc sets detected; %2$d selected.</item>
     </plurals>
     <plurals name="preview_zip_summary">
-        <item quantity="one">%1$d ROM matched the zip whitelist; %2$d selected.</item>
-        <item quantity="other">%1$d ROMs matched the zip whitelist; %2$d selected.</item>
+        <item quantity="one">%1$d ROM can be archived; %2$d selected.</item>
+        <item quantity="other">%1$d ROMs can be archived; %2$d selected.</item>
     </plurals>
     <plurals name="preview_items_summary">
         <item quantity="one">%1$d item ready; %2$d selected.</item>
@@ -215,8 +220,8 @@
         <item quantity="other">Checking %1$d ROM files for multi-disc games…</item>
     </plurals>
     <plurals name="scan_checking_zip">
-        <item quantity="one">Checking %1$d ROM file for zip-compatible formats…</item>
-        <item quantity="other">Checking %1$d ROM files for zip-compatible formats…</item>
+        <item quantity="one">Checking %1$d ROM file for supported formats…</item>
+        <item quantity="other">Checking %1$d ROM files for supported formats…</item>
     </plurals>
     <plurals name="scan_checking_chd">
         <item quantity="one">Checking %1$d %2$s image for CHD conversion…</item>
@@ -227,7 +232,7 @@
         <item quantity="other">Checking %1$d files for %2$s conversion…</item>
     </plurals>
     <string name="msg_none_multidisc">No multi-disc games found.</string>
-    <string name="msg_none_zip">No zip-compatible ROMs found.</string>
+    <string name="msg_none_zip">No supported ROMs found.</string>
     <string name="msg_none_converter">No compatible %1$s files found.</string>
     <string name="msg_none_vita">No Vita shortcuts queued.</string>
     <string name="msg_none_esde">No ES-DE systems loaded.</string>
@@ -241,11 +246,11 @@
     <string name="msg_conversion_stopped">Conversion stopped.</string>
     <string name="msg_apply_failed">Apply failed.</string>
     <string name="scan_start_multidisc">Scanning ROM files for multi-disc games…</string>
-    <string name="scan_start_zip">Scanning ROM files for zip-compatible formats…</string>
+    <string name="scan_start_zip">Scanning ROM files for supported formats…</string>
     <string name="scan_start_tool">Scanning ROM files for %1$s-compatible files…</string>
     <string name="scan_start_files">Scanning ROM files…</string>
     <string name="scan_activity_multidisc">Scanning for multi-disc games</string>
-    <string name="scan_activity_zip">Scanning for zip-compatible ROMs</string>
+    <string name="scan_activity_zip">Scanning for supported ROMs</string>
     <string name="scan_activity_tool">Scanning for %1$s-compatible files</string>
     <string name="scan_activity_files">Scanning ROM files</string>
     <plurals name="scan_files_checked">
@@ -253,7 +258,7 @@
         <item quantity="other">%1$s: %2$d files checked</item>
     </plurals>
     <string name="apply_activity_organizing">Organizing ROMs</string>
-    <string name="apply_activity_zipping">Zipping ROMs</string>
+    <string name="apply_activity_zipping">Archiving ROMs</string>
     <string name="apply_activity_converting">Converting with %1$s</string>
     <string name="apply_activity_shortcuts">Creating shortcuts</string>
     <string name="apply_activity_esde">Updating ES-DE systems</string>
