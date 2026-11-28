@@ -37,6 +37,12 @@
         <item quantity="many">Ukończono %1$d z %2$d konwersji.</item>
         <item quantity="other">Ukończono %1$d z %2$d konwersji.</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="one">Spakowano %1$d z %2$d ROM-u.</item>
+        <item quantity="few">Spakowano %1$d z %2$d ROM-ów.</item>
+        <item quantity="many">Spakowano %1$d z %2$d ROM-ów.</item>
+        <item quantity="other">Spakowano %1$d z %2$d ROM-ów.</item>
+    </plurals>
     <string name="report_stopped">Zatrzymano przez użytkownika.</string>
     <string name="progress_converting">Konwertowanie %1$s: %2$d%%</string>
     <string name="progress_selected_image">wybranego obrazu</string>

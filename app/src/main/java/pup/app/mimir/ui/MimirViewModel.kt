@@ -759,6 +759,8 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
             else -> current.selectedFolderUri
         } ?: return
         val converter = current.selectedConverterTool.takeIf { plan.mode == ToolMode.Converter }
+        // The converters and RomZipper both shrink files, so both end with the same size report.
+        val showsReport = plan.mode == ToolMode.Converter || plan.mode == ToolMode.RomZipper
         viewModelScope.launch(Dispatchers.IO) {
             val cancellation = OperationCancellation()
             activeCancellation = cancellation
@@ -771,7 +773,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                     operationProgressLabel = applyProgressLabel(plan.mode, 0, plan.operations.size),
                     operationProgress = 0f,
                     message = null,
-                    conversionReport = if (plan.mode == ToolMode.Converter) {
+                    conversionReport = if (showsReport) {
                         ConversionReport(completed = 0, total = plan.operations.size)
                     } else {
                         it.conversionReport
@@ -791,7 +793,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             operationProgressLabel = applyProgressLabel(plan.mode, completed, total),
                             operationProgress = completed.toFloat() / total,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsReport) {
                                 ConversionReport(
                                     completed = completed,
                                     total = total,
@@ -842,7 +844,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                             operationProgress = null,
                             currentJobProgress = null,
                             currentJobLabel = null,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsReport) {
                                 ConversionReport(
                                     completed = result.completedOperations,
                                     total = plan.operations.size,
@@ -873,7 +875,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                             operationProgress = null,
                             currentJobProgress = null,
                             currentJobLabel = null,
-                            conversionReport = if (plan.mode == ToolMode.Converter) {
+                            conversionReport = if (showsReport) {
                                 ConversionReport(
                                     completed = it.conversionReport?.completed ?: 0,
                                     total = plan.operations.size,

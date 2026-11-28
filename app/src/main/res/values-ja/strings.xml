@@ -34,6 +34,9 @@
     <plurals name="report_completed">
         <item quantity="other">%2$d 件中 %1$d 件の変換が完了しました。</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="other">%2$d 件中 %1$d 件の ROM を ZIP 圧縮しました。</item>
+    </plurals>
     <string name="report_stopped">ユーザーにより停止されました。</string>
     <string name="progress_converting">%1$s を変換中: %2$d%%</string>
     <string name="progress_selected_image">選択したイメージ</string>

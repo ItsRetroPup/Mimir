@@ -36,6 +36,11 @@
         <item quantity="many">Completate %1$d conversioni su %2$d.</item>
         <item quantity="other">Completate %1$d conversioni su %2$d.</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="one">Compressa %1$d ROM su %2$d.</item>
+        <item quantity="many">Compresse %1$d ROM su %2$d.</item>
+        <item quantity="other">Compresse %1$d ROM su %2$d.</item>
+    </plurals>
     <string name="report_stopped">Interrotto dall\'utente.</string>
     <string name="progress_converting">Conversione di %1$s: %2$d%%</string>
     <string name="progress_selected_image">l\'immagine selezionata</string>

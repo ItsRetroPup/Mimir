@@ -661,8 +661,14 @@ private fun ToolScreen(
         }
         // Status lives under the setup panel, so the scan results start at the top of their column.
         DataPaneProgress(uiState, onStopNow, onStopAfterCurrent)
-        if (uiState.selectedMode == ToolMode.Converter && !uiState.isBusy) {
-            uiState.conversionReport?.let { ConversionReportPanel(it) }
+        if (!uiState.isBusy) {
+            when (uiState.selectedMode) {
+                ToolMode.Converter -> uiState.conversionReport?.let { ConversionReportPanel(it) }
+                ToolMode.RomZipper -> uiState.conversionReport?.let {
+                    ConversionReportPanel(it, completedText = R.plurals.report_completed_zips)
+                }
+                else -> Unit
+            }
         }
         uiState.message?.let { StatusLine(it) }
     }

@@ -34,6 +34,9 @@
     <plurals name="report_completed">
         <item quantity="other">변환 %2$d개 중 %1$d개를 완료했습니다.</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="other">ROM %2$d개 중 %1$d개를 ZIP으로 압축했습니다.</item>
+    </plurals>
     <string name="report_stopped">사용자가 중지했습니다.</string>
     <string name="progress_converting">%1$s 변환 중: %2$d%%</string>
     <string name="progress_selected_image">선택한 이미지</string>
