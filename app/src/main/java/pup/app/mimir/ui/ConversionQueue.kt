@@ -5,6 +5,7 @@ import pup.app.mimir.domain.FileOperation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -337,7 +338,11 @@ private fun ReportFigure(label: String, value: String, highlight: Boolean = fals
 }
 
 @Composable
-internal fun ConversionReportPanel(report: ConversionReport) {
+internal fun ConversionReportPanel(
+    report: ConversionReport,
+    /** The "Completed X of Y" line; RomZipper passes its own wording. */
+    @PluralsRes completedText: Int = R.plurals.report_completed,
+) {
     val palette = LocalMimirPalette.current
     val sizeSummary = when {
         report.spaceSavedBytes > 0L -> stringResource(R.string.report_space_saved, formatBytes(report.spaceSavedBytes))
@@ -348,7 +353,7 @@ internal fun ConversionReportPanel(report: ConversionReport) {
         Text(stringResource(R.string.report_title), style = MaterialTheme.typography.titleLarge, color = palette.text)
         Text(
             listOfNotNull(
-                pluralStringResource(R.plurals.report_completed, report.total, report.completed, report.total),
+                pluralStringResource(completedText, report.total, report.completed, report.total),
                 sizeSummary.takeIf { report.originalBytes == 0L },
                 stringResource(R.string.report_stopped).takeIf { report.stopped },
             ).joinToString(" "),

@@ -682,7 +682,11 @@ private fun ToolScreen(
         // Status lives under the setup panel, so the scan results start at the top of their column.
         DataPaneProgress(uiState, onStopNow, onStopAfterCurrent)
         if (idle && (tool.mode == ToolMode.Converter || tool.mode == ToolMode.RomZipper)) {
-            uiState.conversionReport?.let { ConversionReportPanel(it) }
+            uiState.conversionReport?.let { report ->
+                // RomZipper's archives aren't conversions, so its report counts compressed ROMs.
+                val completedText = if (tool.mode == ToolMode.RomZipper) R.plurals.report_completed_zips else R.plurals.report_completed
+                ConversionReportPanel(report, completedText = completedText)
+            }
         }
         uiState.message?.let { StatusLine(it) }
     }

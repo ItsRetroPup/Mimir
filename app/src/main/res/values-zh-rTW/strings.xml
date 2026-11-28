@@ -34,6 +34,9 @@
     <plurals name="report_completed">
         <item quantity="other">已完成 %1$d / %2$d 項轉換。</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="other">已封存 %1$d / %2$d 個 ROM。</item>
+    </plurals>
     <string name="report_stopped">已由使用者停止。</string>
     <string name="progress_converting">正在轉換 %1$s：%2$d%%</string>
     <string name="progress_selected_image">所選映像檔</string>

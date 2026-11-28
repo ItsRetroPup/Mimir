@@ -35,6 +35,10 @@
         <item quantity="one">%1$d von %2$d Konvertierung abgeschlossen.</item>
         <item quantity="other">%1$d von %2$d Konvertierungen abgeschlossen.</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="one">%1$d von %2$d ROM archiviert.</item>
+        <item quantity="other">%1$d von %2$d ROMs archiviert.</item>
+    </plurals>
     <string name="report_stopped">Vom Nutzer gestoppt.</string>
     <string name="progress_converting">%1$s wird konvertiert: %2$d %%</string>
     <string name="progress_selected_image">Ausgewähltes Image</string>

@@ -70,6 +70,10 @@
         <item quantity="one">Completed %1$d of %2$d conversion.</item>
         <item quantity="other">Completed %1$d of %2$d conversions.</item>
     </plurals>
+    <plurals name="report_completed_zips">
+        <item quantity="one">Archived %1$d of %2$d ROM.</item>
+        <item quantity="other">Archived %1$d of %2$d ROMs.</item>
+    </plurals>
     <string name="report_stopped">Stopped by user.</string>
     <string name="progress_converting">Converting %1$s: %2$d%%</string>
     <string name="progress_selected_image">selected image</string>
