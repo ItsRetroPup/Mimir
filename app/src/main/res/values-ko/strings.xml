@@ -290,4 +290,8 @@
     <plurals name="msg_xiso_all_trimmed">
         <item quantity="other">Xbox .iso 파일 %1$d개를 찾았지만 이미 XISO이거나 Xbox 디스크가 아니어서 줄일 것이 없습니다.</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="other">Dreamcast .cdi 파일 %1$d개를 건너뛰었습니다. CHDMan은 DiscJuggler 이미지를 변환할 수 없지만 Flycast와 Redream에서는 그대로 실행됩니다.</item>
+    </plurals>
 </resources>

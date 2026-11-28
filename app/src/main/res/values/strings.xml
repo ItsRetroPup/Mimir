@@ -405,4 +405,9 @@
         <item quantity="one">Found %1$d Xbox .iso file that is already an XISO or isn\'t an Xbox disc, so there\'s nothing to trim.</item>
         <item quantity="other">Found %1$d Xbox .iso files that are already XISOs or aren\'t Xbox discs, so there\'s nothing to trim.</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="one">Skipped %1$d Dreamcast .cdi file. CHDMan can\'t convert DiscJuggler images, but Flycast and Redream play them as they are.</item>
+        <item quantity="other">Skipped %1$d Dreamcast .cdi files. CHDMan can\'t convert DiscJuggler images, but Flycast and Redream play them as they are.</item>
+    </plurals>
 </resources>

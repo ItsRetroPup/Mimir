@@ -68,6 +68,12 @@ object ChdPlanner {
         deleteOriginalFiles = deleteOriginalFiles,
     )
 
+    /** How many scanned images CHDMan can't convert, such as Dreamcast .cdi files. The plan leaves them out. */
+    fun unconvertibleImageCount(entriesBySystem: Map<ChdSystem, List<RomEntry>>): Int =
+        entriesBySystem.entries.sumOf { (system, entries) ->
+            entries.count { it.extension() in system.unconvertibleExtensions }
+        }
+
     /** Switches every queued PS2 conversion to [ps2DiscType], chosen in the convert dialog. */
     fun withPs2DiscType(operation: FileOperation, ps2DiscType: ChdDiscType): FileOperation =
         if (operation is FileOperation.ConvertToChd && operation.system == ChdSystem.PlayStation2) {

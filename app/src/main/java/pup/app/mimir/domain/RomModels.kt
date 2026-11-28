@@ -131,11 +131,15 @@ enum class ChdSystem(
     val supportedExtensions: Set<String>,
     /** Folder names this system scans, matched loosely by [SystemFolders]. */
     val folderAliases: Set<String>,
+    /** Disc images people keep for this system that CHDMan can't read, counted so a scan can say why they were left out. */
+    val unconvertibleExtensions: Set<String> = emptySet(),
 ) {
     Dreamcast(
         displayName = "Dreamcast",
         supportedExtensions = setOf("gdi", "cue", "iso"),
         folderAliases = setOf("dreamcast", "dc", "sega dreamcast", "sega - dreamcast"),
+        // DiscJuggler images: chdman has no reader for them, but Flycast and Redream play them directly.
+        unconvertibleExtensions = setOf("cdi"),
     ),
     PlayStation1(
         displayName = "PS1",
@@ -236,6 +240,8 @@ data class OperationPlan(
     val changes: List<PlannedChange>,
     val operations: List<FileOperation>,
     val conflicts: List<String>,
+    /** A note shown under the setup panel after a scan, even when there are changes to preview. */
+    val notice: String? = null,
 ) {
     /** How many changes were fully applied once the first [completedOperations] operations ran. */
     fun completedChanges(completedOperations: Int): Int {

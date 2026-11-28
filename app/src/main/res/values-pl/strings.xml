@@ -362,4 +362,11 @@
         <item quantity="many">Znaleziono %1$d plików .iso Xbox, które są już XISO lub nie są płytami Xbox, więc nie ma czego przycinać.</item>
         <item quantity="other">Znaleziono %1$d plików .iso Xbox, które są już XISO lub nie są płytami Xbox, więc nie ma czego przycinać.</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="one">Pominięto %1$d plik .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
+        <item quantity="few">Pominięto %1$d pliki .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
+        <item quantity="many">Pominięto %1$d plików .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
+        <item quantity="other">Pominięto %1$d plików .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
+    </plurals>
 </resources>

@@ -121,6 +121,21 @@ class ChdPlannerTest {
     }
 
     @Test
+    fun leavesDreamcastCdiOutOfThePlanButCountsIt() {
+        val entriesBySystem = mapOf(
+            ChdSystem.Dreamcast to listOf(
+                RomEntry("dc/Jet Set Radio.gdi", "Jet Set Radio.gdi"),
+                RomEntry("dc/Shenmue.cdi", "Shenmue.cdi"),
+                RomEntry("dc/Skies of Arcadia.CDI", "Skies of Arcadia.CDI"),
+            ),
+        )
+        val plan = ChdPlanner.buildPlan(entriesBySystem, ChdDiscType.Cd, deleteOriginalFiles = false)
+
+        assertEquals(listOf("dc/Jet Set Radio.chd"), plan.changes.map { it.detailPath })
+        assertEquals(2, ChdPlanner.unconvertibleImageCount(entriesBySystem))
+    }
+
+    @Test
     fun carriesCueInputSizeIntoTheQueuedChange() {
         val plan = ChdPlanner.buildPlan(
             entries = listOf(

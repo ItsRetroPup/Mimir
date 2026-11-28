@@ -314,4 +314,9 @@
         <item quantity="one">%1$d Xbox-.iso-Datei gefunden, die bereits eine XISO oder keine Xbox-Disc ist. Es gibt nichts zu kürzen.</item>
         <item quantity="other">%1$d Xbox-.iso-Dateien gefunden, die bereits XISOs oder keine Xbox-Discs sind. Es gibt nichts zu kürzen.</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="one">%1$d Dreamcast-.cdi-Datei übersprungen. CHDMan kann keine DiscJuggler-Images umwandeln, aber Flycast und Redream spielen sie direkt ab.</item>
+        <item quantity="other">%1$d Dreamcast-.cdi-Dateien übersprungen. CHDMan kann keine DiscJuggler-Images umwandeln, aber Flycast und Redream spielen sie direkt ab.</item>
+    </plurals>
 </resources>

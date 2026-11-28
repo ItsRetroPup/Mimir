@@ -290,4 +290,8 @@
     <plurals name="msg_xiso_all_trimmed">
         <item quantity="other">找到 %1$d 个 Xbox .iso 文件，但它们已是 XISO 或不是 Xbox 光盘，无需精简。</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="other">已跳过 %1$d 个 Dreamcast .cdi 文件。CHDMan 无法转换 DiscJuggler 镜像，但 Flycast 和 Redream 可以直接运行它们。</item>
+    </plurals>
 </resources>

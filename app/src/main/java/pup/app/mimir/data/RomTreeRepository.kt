@@ -148,7 +148,7 @@ class RomTreeRepository(private val context: Context) {
                 rootName = rootName,
                 rootChildren = rootChildren,
                 folderAliases = system.folderAliases,
-                scanExtensions = system.supportedExtensions + "chd",
+                scanExtensions = system.supportedExtensions + system.unconvertibleExtensions + "chd",
                 includeLooseFiles = false,
                 counter = counter,
                 shouldStop = shouldStop,

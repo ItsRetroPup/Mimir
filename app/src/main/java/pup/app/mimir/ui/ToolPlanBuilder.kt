@@ -73,11 +73,18 @@ class ToolPlanBuilder(
                 )
                 val found = entriesBySystem.values.sumOf { it.size }
                 onProgressLabel(strings.plural(R.plurals.scan_checking_tool, found, found, ConverterTool.Chd.displayName))
-                ChdPlanner.buildPlan(
+                val plan = ChdPlanner.buildPlan(
                     entriesBySystem = entriesBySystem,
                     ps2DiscType = state.ps2DiscType,
                     deleteOriginalFiles = ConverterTool.Chd in state.deleteOriginalTools,
                 )
+                // Say why .cdi files were left out, so they don't look missed.
+                val unconvertible = ChdPlanner.unconvertibleImageCount(entriesBySystem)
+                if (unconvertible > 0) {
+                    plan.copy(notice = strings.plural(R.plurals.msg_chd_cdi_skipped, unconvertible, unconvertible))
+                } else {
+                    plan
+                }
             } else {
                 val tool = state.selectedConverterTool
                 val scannedEntries = repository.scanChdTree(

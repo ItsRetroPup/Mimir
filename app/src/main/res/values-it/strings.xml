@@ -337,4 +337,9 @@
         <item quantity="one">Trovato %1$d file .iso Xbox già in formato XISO o che non è un disco Xbox, quindi non c\'è nulla da ridurre.</item>
         <item quantity="other">Trovati %1$d file .iso Xbox già in formato XISO o che non sono dischi Xbox, quindi non c\'è nulla da ridurre.</item>
     </plurals>
+
+    <plurals name="msg_chd_cdi_skipped">
+        <item quantity="one">Saltato %1$d file .cdi Dreamcast. CHDMan non può convertire le immagini DiscJuggler, ma Flycast e Redream le avviano così come sono.</item>
+        <item quantity="other">Saltati %1$d file .cdi Dreamcast. CHDMan non può convertire le immagini DiscJuggler, ma Flycast e Redream le avviano così come sono.</item>
+    </plurals>
 </resources>
