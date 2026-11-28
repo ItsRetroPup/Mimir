@@ -5,7 +5,7 @@
     <string name="goal_create_vita_shortcuts">Crear accesos directos de Vita</string><string name="tool_vita_shortcuts">Accesos directos de Vita</string><string name="tool_vita_shortcuts_description">Busca en la lista integrada de títulos de PS Vita y guarda un acceso directo .psvita o .dpt para un juego instalado en Vita3K, para que tu frontend pueda mostrarlo e iniciarlo.</string>
     <string name="goal_setup_esde">Configurar ES-DE</string><string name="tool_esde_systems">Sistemas ES-DE</string><string name="tool_esde_systems_description">Descarga los sistemas personalizados más recientes de la comunidad para ES-DE en Android, asigna a cada uno su carpeta de ROM y los instala en la carpeta custom_systems de ES-DE. Reinicia ES-DE para cargarlos.</string>
     <string name="goal_convert_switch_packages">Convertir paquetes de Switch</string><string name="tool_nsz_to_nsp">NSZ a NSP</string><string name="tool_nsz_to_nsp_description">Descomprime archivos .nsz de Switch en paquetes .nsp completos para emuladores que no leen NSZ. Necesita tu propio prod.keys. Tus archivos .nsz se conservan.</string>
-    <string name="goal_compress_cartridge_roms">Comprimir ROM de cartucho</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">Comprime cada ROM de cartucho (Game Boy, GBA, DS, NES, SNES, N64, Mega Drive y más) en su propio archivo .zip o .7z para ahorrar espacio. La mayoría de los emuladores abren el zip directamente. La ROM sin comprimir se elimina.</string>
+    <string name="goal_compress_cartridge_roms">Comprimir ROM de cartucho</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">Comprime cada ROM de cartucho en su propio archivo .zip o .7z. Mimir elimina la ROM original después de escribir el archivo.</string>
     <string name="goal_compress_disc_images">Comprimir imágenes de disco</string><string name="tool_chdman">CHDMan</string><string name="tool_chdman_description">Comprime imágenes de disco de PS1, PS2, PS3, PSP, Saturn, Dreamcast y Sega CD (.cue/.bin, .gdi, .iso) en un solo archivo .chd por juego. Sin pérdida, así que los juegos funcionan igual y ocupan menos.</string>
     <string name="goal_shrink_gamecube_wii">Reducir juegos de GameCube y Wii</string><string name="tool_dolphin_rvz">Dolphin RVZ</string><string name="tool_dolphin_rvz_description">Comprime archivos .iso de GameCube y Wii a .rvz, el formato sin pérdida de Dolphin. Los juegos funcionan igual y ocupan mucho menos. Tus archivos .iso se conservan.</string>
     <string name="goal_shrink_3ds">Reducir juegos de Nintendo 3DS</string><string name="tool_azahar_zcci">Azahar ZCCI</string><string name="tool_azahar_zcci_description">Comprime juegos de 3DS descifrados (.3ds, .cci) a .zcci, que Azahar ejecuta directamente. Los volcados cifrados no se pueden convertir. Tus archivos originales se conservan.</string><string name="goal_shrink_xbox">Reducir juegos de Xbox</string><string name="tool_xbox_xiso">Xbox XISO</string><string name="tool_xbox_xiso_description">Elimina la partición de vídeo sin usar y el relleno de los archivos .iso de Xbox de Redump. El XISO recortado reemplaza al original y funciona en xemu y Hakux.</string><string name="goal_shrink_switch">Reducir juegos de Switch</string><string name="tool_nsp_to_nsz">NSP a NSZ</string><string name="tool_nsp_to_nsz_description">Comprime paquetes .nsp de Switch a .nsz, que Eden, Citron y otros emuladores de Switch instalan directamente. Cada NSZ se comprueba tras comprimirlo. Necesita tu propio prod.keys. Tus archivos .nsp se conservan.</string>
@@ -111,9 +111,8 @@
         <item quantity="other">%1$d juegos multidisco detectados; %2$d seleccionados.</item>
     </plurals>
     <plurals name="preview_zip_summary">
-        <item quantity="one">%1$d ROM coincide con la lista de ZIP; %2$d seleccionadas.</item>
-        <item quantity="many">%1$d ROM coinciden con la lista de ZIP; %2$d seleccionadas.</item>
-        <item quantity="other">%1$d ROM coinciden con la lista de ZIP; %2$d seleccionadas.</item>
+        <item quantity="one">%1$d ROM se puede archivar; %2$d seleccionada.</item>
+        <item quantity="other">%1$d ROM se pueden archivar; %2$d seleccionadas.</item>
     </plurals>
     <plurals name="preview_items_summary">
         <item quantity="one">%1$d elemento listo; %2$d seleccionados.</item>
@@ -198,9 +197,8 @@
         <item quantity="other">Comprobando %1$d archivos de ROM en busca de juegos multidisco…</item>
     </plurals>
     <plurals name="scan_checking_zip">
-        <item quantity="one">Comprobando %1$d archivo de ROM en busca de formatos compatibles con ZIP…</item>
-        <item quantity="many">Comprobando %1$d archivos de ROM en busca de formatos compatibles con ZIP…</item>
-        <item quantity="other">Comprobando %1$d archivos de ROM en busca de formatos compatibles con ZIP…</item>
+        <item quantity="one">Comprobando %1$d archivo ROM en busca de formatos compatibles…</item>
+        <item quantity="other">Comprobando %1$d archivos ROM en busca de formatos compatibles…</item>
     </plurals>
     <plurals name="scan_checking_chd">
         <item quantity="one">Comprobando %1$d imagen de %2$s para la conversión a CHD…</item>
@@ -213,7 +211,7 @@
         <item quantity="other">Comprobando %1$d archivos para la conversión con %2$s…</item>
     </plurals>
     <string name="msg_none_multidisc">No se encontraron juegos multidisco.</string>
-    <string name="msg_none_zip">No se encontraron ROM compatibles con ZIP.</string>
+    <string name="msg_none_zip">No se encontraron ROM compatibles.</string>
     <string name="msg_none_converter">No se encontraron archivos compatibles con %1$s.</string>
     <string name="msg_none_vita">No hay accesos directos de Vita en cola.</string>
     <string name="msg_none_esde">No hay sistemas de ES-DE cargados.</string>
@@ -228,11 +226,11 @@
     <string name="msg_conversion_stopped">Conversión detenida.</string>
     <string name="msg_apply_failed">Error al aplicar.</string>
     <string name="scan_start_multidisc">Analizando archivos de ROM en busca de juegos multidisco…</string>
-    <string name="scan_start_zip">Analizando archivos de ROM en busca de formatos compatibles con ZIP…</string>
+    <string name="scan_start_zip">Buscando formatos compatibles en los archivos ROM…</string>
     <string name="scan_start_tool">Analizando archivos de ROM en busca de archivos compatibles con %1$s…</string>
     <string name="scan_start_files">Analizando archivos de ROM…</string>
     <string name="scan_activity_multidisc">Buscando juegos multidisco</string>
-    <string name="scan_activity_zip">Buscando ROM compatibles con ZIP</string>
+    <string name="scan_activity_zip">Buscando ROM compatibles</string>
     <string name="scan_activity_tool">Buscando archivos compatibles con %1$s</string>
     <string name="scan_activity_files">Analizando archivos de ROM</string>
     <plurals name="scan_files_checked">
@@ -241,7 +239,7 @@
         <item quantity="other">%1$s: %2$d archivos comprobados</item>
     </plurals>
     <string name="apply_activity_organizing">Organizando ROM</string>
-    <string name="apply_activity_zipping">Comprimiendo ROM en ZIP</string>
+    <string name="apply_activity_zipping">Archivando ROM</string>
     <string name="apply_activity_converting">Convirtiendo con %1$s</string>
     <string name="apply_activity_shortcuts">Creando accesos directos</string>
     <string name="apply_activity_esde">Actualizando sistemas de ES-DE</string>
@@ -347,4 +345,62 @@
         <item quantity="one">Se omitió %1$d archivo .cdi de Dreamcast. CHDMan no puede convertir imágenes de DiscJuggler, pero Flycast y Redream las ejecutan tal cual.</item>
         <item quantity="other">Se omitieron %1$d archivos .cdi de Dreamcast. CHDMan no puede convertir imágenes de DiscJuggler, pero Flycast y Redream las ejecutan tal cual.</item>
     </plurals>
+    <string name="action_choose_patch">Elegir parche</string>
+    <string name="action_choose_rom">Elegir ROM</string>
+    <string name="action_patch_rom">Parchear ROM</string>
+    <string name="action_view_source">Ver código fuente</string>
+    <string name="apply_activity_patching">Parcheando ROM</string>
+    <plurals name="apply_body_archive">
+        <item quantity="one">¿Archivar %1$d ROM seleccionada como %2$s? Mimir elimina el original después de escribir el archivo.</item>
+        <item quantity="other">¿Archivar %1$d ROM seleccionadas como %2$s? Mimir elimina cada original después de escribir su archivo.</item>
+    </plurals>
+    <string name="legend_patch">Parche</string>
+    <string name="licenses">Licencias</string>
+    <string name="licenses_intro">Mimir está hecho con estas herramientas, bibliotecas y fuentes de código abierto. Elige una para leer su licencia y encontrar su código fuente.</string>
+    <string name="licenses_revision">Revisión del código fuente %1$s</string>
+    <string name="licenses_this_app">Esta app</string>
+    <string name="licenses_upstream_body">Mimir descarga estos archivos cuando usas la herramienta. Siguen sujetos a los términos del proyecto original.</string>
+    <string name="licenses_upstream_terms">Términos del proyecto original</string>
+    <string name="licenses_used_by">Usado por %1$s</string>
+    <string name="licenses_used_throughout">Usado en todo Mimir</string>
+    <string name="msg_chd_cache_space">No hay espacio suficiente para convertir %1$s. CHDMan trabaja con una copia en el almacenamiento interno y necesita unos %2$s libres, pero solo hay %3$s libres.</string>
+    <string name="msg_patch_damaged">Este archivo de parche está dañado: su suma de comprobación no coincide. Prueba a descargarlo de nuevo.</string>
+    <string name="msg_patch_failed">No se pudo aplicar el parche.</string>
+    <string name="msg_patch_folder_mismatch">Esa carpeta no contiene %1$s. Elige la carpeta donde está la ROM.</string>
+    <string name="msg_patch_malformed">Este archivo de parche está incompleto o corrupto. Prueba a descargarlo de nuevo.</string>
+    <string name="msg_patch_not_supported">Ese archivo no es un parche IPS, UPS ni BPS.</string>
+    <string name="msg_patch_read_failed">No se puede leer el archivo seleccionado.</string>
+    <string name="msg_patch_result_mismatch">La ROM parcheada no coincide con lo que espera el parche. Probablemente la ROM es una versión distinta de aquella para la que se hizo el parche.</string>
+    <string name="msg_patch_too_large">Esta ROM es demasiado grande para parchearla en este dispositivo.</string>
+    <string name="msg_patch_unknown_format">%1$s no es un parche IPS, UPS ni BPS.</string>
+    <string name="msg_patch_wrong_rom">Este parche se hizo para otra versión de esta ROM. Comprueba qué región y revisión necesita el parche.</string>
+    <string name="msg_patched">%1$s guardado en %2$s.</string>
+    <string name="msg_patching">Parcheando %1$s…</string>
+    <string name="patch_confirm_body">Se aplicará %1$s a %2$s y el resultado se guardará como %3$s en la misma carpeta. La ROM original no se modifica.</string>
+    <string name="patch_confirm_replace">%1$s ya existe y se reemplazará. Mimir no puede deshacer esto.</string>
+    <string name="patch_confirm_title">¿Parchear esta ROM?</string>
+    <string name="patch_empty_body">Mimir aplica parches IPS, UPS y BPS. La copia parcheada se guarda junto a la ROM y el original queda como está.</string>
+    <string name="patch_empty_title">Elige una ROM y un parche</string>
+    <string name="patch_file_label">Archivo de parche</string>
+    <string name="patch_folder_access_body">Mimir aún no puede escribir en la carpeta que contiene %1$s. Elige esa carpeta para que Mimir pueda guardar ahí la copia parcheada.</string>
+    <string name="patch_folder_access_title">Permitir guardar junto a la ROM</string>
+    <string name="patch_format_detail">Parche %1$s</string>
+    <string name="patch_no_patch">Ningún parche seleccionado</string>
+    <string name="patch_no_rom">Ninguna ROM seleccionada</string>
+    <string name="patch_output_exists">Ya hay un archivo con este nombre en esa carpeta y se reemplazará.</string>
+    <string name="patch_output_folder">Se guarda en %1$s, junto a la ROM</string>
+    <string name="patch_output_title">Copia parcheada</string>
+    <string name="patch_rom_label">ROM</string>
+    <string name="rom_archive_format">Formato de archivo</string>
+    <string name="stats_by_tool">Por herramienta</string>
+    <string name="stats_empty">Tus totales se irán sumando aquí a medida que uses las herramientas.</string>
+    <plurals name="stats_games">
+        <item quantity="one">%1$d juego</item>
+        <item quantity="other">%1$d juegos</item>
+    </plurals>
+    <string name="stats_games_compressed">Juegos comprimidos</string>
+    <string name="stats_not_used">Aún sin usar</string>
+    <string name="stats_saved_value">%1$s ahorrados</string>
+    <string name="stats_since">Contando desde %1$s</string>
+    <string name="stats_space_saved">Espacio ahorrado</string>
 </resources>

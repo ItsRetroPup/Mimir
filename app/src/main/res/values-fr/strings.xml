@@ -20,7 +20,7 @@
     <string name="tool_nsz_to_nsp_description">Décompresse les fichiers .nsz de la Switch en paquets .nsp complets pour les émulateurs qui ne lisent pas le NSZ. Nécessite votre propre fichier prod.keys. Vos fichiers .nsz sont conservés.</string>
     <string name="goal_compress_cartridge_roms">Compresser les ROMs sur cartouche</string>
     <string name="tool_romzipper">RomZipper</string>
-    <string name="tool_romzipper_description">Compresse chaque ROM sur cartouche (Game Boy, GBA, DS, NES, SNES, N64, Mega Drive et plus) dans sa propre archive .zip ou .7z pour gagner de la place. La plupart des émulateurs ouvrent le zip directement. La ROM non compressée est supprimée.</string>
+    <string name="tool_romzipper_description">Compresse chaque ROM sur cartouche dans sa propre archive .zip ou .7z. Mimir supprime la ROM d\'origine une fois l\'archive écrite.</string>
     <string name="goal_compress_disc_images">Compresser les images disque</string>
     <string name="tool_chdman">CHDMan</string>
     <string name="tool_chdman_description">Compresse les images disque PS1, PS2, PS3, PSP, Saturn, Dreamcast et Sega CD (.cue/.bin, .gdi, .iso) en un seul fichier .chd par jeu. La compression est sans perte, les jeux fonctionnent donc à l’identique en prenant moins de place.</string>
@@ -142,9 +142,8 @@
         <item quantity="other">%1$d jeux multidisques détectés ; %2$d sélectionné(s).</item>
     </plurals>
     <plurals name="preview_zip_summary">
-        <item quantity="one">%1$d ROM correspond à la liste ZIP ; %2$d sélectionnée(s).</item>
-        <item quantity="many">%1$d ROM correspondent à la liste ZIP ; %2$d sélectionnée(s).</item>
-        <item quantity="other">%1$d ROM correspondent à la liste ZIP ; %2$d sélectionnée(s).</item>
+        <item quantity="one">%1$d ROM peut être archivée ; %2$d sélectionnée.</item>
+        <item quantity="other">%1$d ROM peuvent être archivées ; %2$d sélectionnées.</item>
     </plurals>
     <plurals name="preview_items_summary">
         <item quantity="one">%1$d élément prêt ; %2$d sélectionné(s).</item>
@@ -229,9 +228,8 @@
         <item quantity="other">Vérification de %1$d fichiers ROM pour les jeux multidisques…</item>
     </plurals>
     <plurals name="scan_checking_zip">
-        <item quantity="one">Vérification de %1$d fichier ROM pour les formats compatibles ZIP…</item>
-        <item quantity="many">Vérification de %1$d fichiers ROM pour les formats compatibles ZIP…</item>
-        <item quantity="other">Vérification de %1$d fichiers ROM pour les formats compatibles ZIP…</item>
+        <item quantity="one">Vérification de %1$d fichier ROM pour les formats pris en charge…</item>
+        <item quantity="other">Vérification de %1$d fichiers ROM pour les formats pris en charge…</item>
     </plurals>
     <plurals name="scan_checking_chd">
         <item quantity="one">Vérification de %1$d image %2$s pour la conversion CHD…</item>
@@ -244,7 +242,7 @@
         <item quantity="other">Vérification de %1$d fichiers pour la conversion %2$s…</item>
     </plurals>
     <string name="msg_none_multidisc">Aucun jeu multidisque trouvé.</string>
-    <string name="msg_none_zip">Aucune ROM compatible ZIP trouvée.</string>
+    <string name="msg_none_zip">Aucune ROM prise en charge trouvée.</string>
     <string name="msg_none_converter">Aucun fichier compatible %1$s trouvé.</string>
     <string name="msg_none_vita">Aucun raccourci Vita en file d\'attente.</string>
     <string name="msg_none_esde">Aucun système ES-DE chargé.</string>
@@ -259,11 +257,11 @@
     <string name="msg_conversion_stopped">Conversion arrêtée.</string>
     <string name="msg_apply_failed">Échec de l\'application.</string>
     <string name="scan_start_multidisc">Analyse des fichiers ROM pour les jeux multidisques…</string>
-    <string name="scan_start_zip">Analyse des fichiers ROM pour les formats compatibles ZIP…</string>
+    <string name="scan_start_zip">Analyse des fichiers ROM pour les formats pris en charge…</string>
     <string name="scan_start_tool">Analyse des fichiers ROM pour les fichiers compatibles %1$s…</string>
     <string name="scan_start_files">Analyse des fichiers ROM…</string>
     <string name="scan_activity_multidisc">Recherche de jeux multidisques</string>
-    <string name="scan_activity_zip">Recherche de ROM compatibles ZIP</string>
+    <string name="scan_activity_zip">Recherche de ROM prises en charge</string>
     <string name="scan_activity_tool">Recherche de fichiers compatibles %1$s</string>
     <string name="scan_activity_files">Analyse des fichiers ROM</string>
     <plurals name="scan_files_checked">
@@ -272,7 +270,7 @@
         <item quantity="other">%1$s : %2$d fichiers vérifiés</item>
     </plurals>
     <string name="apply_activity_organizing">Organisation des ROM</string>
-    <string name="apply_activity_zipping">Compression des ROM en ZIP</string>
+    <string name="apply_activity_zipping">Archivage des ROM</string>
     <string name="apply_activity_converting">Conversion avec %1$s</string>
     <string name="apply_activity_shortcuts">Création des raccourcis</string>
     <string name="apply_activity_esde">Mise à jour des systèmes ES-DE</string>
@@ -436,4 +434,9 @@
         <item quantity="one">%1$d fichier .cdi Dreamcast ignoré. CHDMan ne peut pas convertir les images DiscJuggler, mais Flycast et Redream les lisent telles quelles.</item>
         <item quantity="other">%1$d fichiers .cdi Dreamcast ignorés. CHDMan ne peut pas convertir les images DiscJuggler, mais Flycast et Redream les lisent telles quelles.</item>
     </plurals>
+    <plurals name="apply_body_archive">
+        <item quantity="one">Archiver %1$d ROM sélectionnée en %2$s ? Mimir supprime l\'original une fois l\'archive écrite.</item>
+        <item quantity="other">Archiver %1$d ROM sélectionnées en %2$s ? Mimir supprime chaque original une fois son archive écrite.</item>
+    </plurals>
+    <string name="rom_archive_format">Format d\'archive</string>
 </resources>

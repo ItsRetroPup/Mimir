@@ -5,7 +5,7 @@
     <string name="goal_create_vita_shortcuts">建立 Vita 捷徑</string><string name="tool_vita_shortcuts">Vita 捷徑</string><string name="tool_vita_shortcuts_description">搜尋內建的 PS Vita 遊戲清單，為已安裝在 Vita3K 中的遊戲儲存 .psvita 或 .dpt 捷徑，讓前端可以顯示並啟動它。</string>
     <string name="goal_setup_esde">設定 ES-DE</string><string name="tool_esde_systems">ES-DE 系統</string><string name="tool_esde_systems_description">下載適用於 Android 版 ES-DE 的最新社群自訂系統，為每個系統對應 ROM 資料夾，並安裝到 ES-DE 的 custom_systems 資料夾。重新啟動 ES-DE 即可載入。</string>
     <string name="goal_convert_switch_packages">轉換 Switch 套件</string><string name="tool_nsz_to_nsp">NSZ 轉 NSP</string><string name="tool_nsz_to_nsp_description">將 Switch .nsz 檔案解壓縮為完整的 .nsp 套件，供無法讀取 NSZ 的模擬器使用。需要你自己的 prod.keys。.nsz 檔案會保留。</string>
-    <string name="goal_compress_cartridge_roms">壓縮卡帶 ROM</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">將每個卡帶 ROM（Game Boy、GBA、DS、NES、SNES、N64、Mega Drive 等）分別封裝為 .zip 或 .7z 以節省空間。大多數模擬器可直接開啟 zip。未壓縮的 ROM 會被刪除。</string>
+    <string name="goal_compress_cartridge_roms">壓縮卡帶 ROM</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">將每個卡帶 ROM 壓縮成各自的 .zip 或 .7z 封存檔。寫入封存檔後，Mimir 會移除原始 ROM。</string>
     <string name="goal_compress_disc_images">壓縮光碟映像</string><string name="tool_chdman">CHDMan</string><string name="tool_chdman_description">將 PS1、PS2、PS3、PSP、Saturn、Dreamcast 和 Sega CD 光碟映像（.cue/.bin、.gdi、.iso）壓縮為每個遊戲一個 .chd 檔案。無損壓縮，遊戲執行不變，佔用空間更小。</string>
     <string name="goal_shrink_gamecube_wii">壓縮 GameCube 和 Wii 遊戲</string><string name="tool_dolphin_rvz">Dolphin RVZ</string><string name="tool_dolphin_rvz_description">將 GameCube 和 Wii 的 .iso 檔案壓縮為 Dolphin 的無損格式 .rvz。遊戲執行不變，佔用空間大幅減少。.iso 檔案會保留。</string>
     <string name="goal_shrink_3ds">壓縮 Nintendo 3DS 遊戲</string><string name="tool_azahar_zcci">Azahar ZCCI</string><string name="tool_azahar_zcci_description">將已解密的 3DS 遊戲（.3ds、.cci）壓縮為 Azahar 可直接執行的 .zcci。加密的傾印無法轉換。原始檔案會保留。</string><string name="goal_shrink_xbox">壓縮 Xbox 遊戲</string><string name="tool_xbox_xiso">Xbox XISO</string><string name="tool_xbox_xiso_description">移除 Redump Xbox .iso 檔案中未使用的影片分割區和填充資料。裁剪後的 XISO 會取代原檔案，可在 xemu 和 Hakux 中執行。</string><string name="goal_shrink_switch">壓縮 Switch 遊戲</string><string name="tool_nsp_to_nsz">NSP 轉 NSZ</string><string name="tool_nsp_to_nsz_description">將 Switch .nsp 套件壓縮為 .nsz，Eden、Citron 等 Switch 模擬器可直接安裝。每個 NSZ 在壓縮後都會驗證。需要你自己的 prod.keys。.nsp 檔案會保留。</string>
@@ -91,7 +91,7 @@
         <item quantity="other">偵測到 %1$d 組多光碟遊戲；已選取 %2$d 組。</item>
     </plurals>
     <plurals name="preview_zip_summary">
-        <item quantity="other">%1$d 個 ROM 符合 ZIP 允許清單；已選取 %2$d 個。</item>
+        <item quantity="other">%1$d 個 ROM 可封存，已選取 %2$d 個。</item>
     </plurals>
     <plurals name="preview_items_summary">
         <item quantity="other">%1$d 個項目已就緒；已選取 %2$d 個。</item>
@@ -164,7 +164,7 @@
         <item quantity="other">正在檢查 %1$d 個 ROM 檔案中的多光碟遊戲…</item>
     </plurals>
     <plurals name="scan_checking_zip">
-        <item quantity="other">正在檢查 %1$d 個 ROM 檔案中可壓縮為 ZIP 的格式…</item>
+        <item quantity="other">正在檢查 %1$d 個 ROM 檔案是否為支援的格式…</item>
     </plurals>
     <plurals name="scan_checking_chd">
         <item quantity="other">正在檢查 %1$d 個 %2$s 映像檔能否轉換為 CHD…</item>
@@ -173,7 +173,7 @@
         <item quantity="other">正在檢查 %1$d 個檔案能否以 %2$s 轉換…</item>
     </plurals>
     <string name="msg_none_multidisc">找不到多光碟遊戲。</string>
-    <string name="msg_none_zip">找不到可壓縮為 ZIP 的 ROM。</string>
+    <string name="msg_none_zip">找不到支援的 ROM。</string>
     <string name="msg_none_converter">找不到相容於 %1$s 的檔案。</string>
     <string name="msg_none_vita">佇列中沒有 Vita 捷徑。</string>
     <string name="msg_none_esde">尚未載入 ES-DE 系統。</string>
@@ -186,18 +186,18 @@
     <string name="msg_conversion_stopped">轉換已停止。</string>
     <string name="msg_apply_failed">套用失敗。</string>
     <string name="scan_start_multidisc">正在掃描 ROM 檔案中的多光碟遊戲…</string>
-    <string name="scan_start_zip">正在掃描 ROM 檔案中可壓縮為 ZIP 的格式…</string>
+    <string name="scan_start_zip">正在掃描 ROM 檔案中支援的格式…</string>
     <string name="scan_start_tool">正在掃描 ROM 檔案中相容於 %1$s 的檔案…</string>
     <string name="scan_start_files">正在掃描 ROM 檔案…</string>
     <string name="scan_activity_multidisc">正在掃描多光碟遊戲</string>
-    <string name="scan_activity_zip">正在掃描可壓縮為 ZIP 的 ROM</string>
+    <string name="scan_activity_zip">正在尋找支援的 ROM</string>
     <string name="scan_activity_tool">正在掃描相容於 %1$s 的檔案</string>
     <string name="scan_activity_files">正在掃描 ROM 檔案</string>
     <plurals name="scan_files_checked">
         <item quantity="other">%1$s：已檢查 %2$d 個檔案</item>
     </plurals>
     <string name="apply_activity_organizing">正在整理 ROM</string>
-    <string name="apply_activity_zipping">正在將 ROM 壓縮為 ZIP</string>
+    <string name="apply_activity_zipping">正在封存 ROM</string>
     <string name="apply_activity_converting">正在以 %1$s 轉換</string>
     <string name="apply_activity_shortcuts">正在建立捷徑</string>
     <string name="apply_activity_esde">正在更新 ES-DE 系統</string>
@@ -297,4 +297,60 @@
     <plurals name="msg_chd_cdi_skipped">
         <item quantity="other">已略過 %1$d 個 Dreamcast .cdi 檔案。CHDMan 無法轉換 DiscJuggler 映像檔，但 Flycast 和 Redream 可以直接執行。</item>
     </plurals>
+    <string name="action_choose_patch">選擇修補檔</string>
+    <string name="action_choose_rom">選擇 ROM</string>
+    <string name="action_patch_rom">修補 ROM</string>
+    <string name="action_view_source">查看原始碼</string>
+    <string name="apply_activity_patching">正在修補 ROM</string>
+    <plurals name="apply_body_archive">
+        <item quantity="other">要將選取的 %1$d 個 ROM 封存為 %2$s 嗎？寫入封存檔後，Mimir 會移除原始檔案。</item>
+    </plurals>
+    <string name="legend_patch">修補</string>
+    <string name="licenses">授權</string>
+    <string name="licenses_intro">Mimir 使用了以下開放原始碼工具、程式庫和字型。選取一項即可閱讀其授權並找到原始碼。</string>
+    <string name="licenses_revision">原始碼修訂版 %1$s</string>
+    <string name="licenses_this_app">本應用程式</string>
+    <string name="licenses_upstream_body">使用該工具時，Mimir 會下載這些檔案。它們仍受原專案條款約束。</string>
+    <string name="licenses_upstream_terms">原專案條款</string>
+    <string name="licenses_used_by">由 %1$s 使用</string>
+    <string name="licenses_used_throughout">在整個 Mimir 中使用</string>
+    <string name="msg_chd_cache_space">空間不足，無法轉換 %1$s。CHDMan 在內部儲存空間中的副本上作業，需要約 %2$s 可用空間，但只剩 %3$s。</string>
+    <string name="msg_patch_damaged">此修補檔已損毀：檢查碼不符。請重新下載。</string>
+    <string name="msg_patch_failed">修補失敗。</string>
+    <string name="msg_patch_folder_mismatch">該資料夾中沒有 %1$s。請選擇 ROM 所在的資料夾。</string>
+    <string name="msg_patch_malformed">此修補檔不完整或已損毀。請重新下載。</string>
+    <string name="msg_patch_not_supported">該檔案不是 IPS、UPS 或 BPS 修補檔。</string>
+    <string name="msg_patch_read_failed">無法讀取所選檔案。</string>
+    <string name="msg_patch_result_mismatch">修補後的 ROM 與修補檔預期的結果不符。這個 ROM 很可能與修補檔所針對的版本不同。</string>
+    <string name="msg_patch_too_large">此 ROM 太大，無法在這部裝置上修補。</string>
+    <string name="msg_patch_unknown_format">%1$s 不是 IPS、UPS 或 BPS 修補檔。</string>
+    <string name="msg_patch_wrong_rom">此修補檔是為這個 ROM 的其他版本製作的。請檢查修補檔需要的地區和修訂版。</string>
+    <string name="msg_patched">已將 %1$s 儲存到 %2$s。</string>
+    <string name="msg_patching">正在修補 %1$s…</string>
+    <string name="patch_confirm_body">將把 %1$s 套用到 %2$s，並將結果以 %3$s 儲存在同一個資料夾中。原始 ROM 不會被變更。</string>
+    <string name="patch_confirm_replace">%1$s 已存在，將被取代。Mimir 無法復原此操作。</string>
+    <string name="patch_confirm_title">要修補這個 ROM 嗎？</string>
+    <string name="patch_empty_body">Mimir 可套用 IPS、UPS 和 BPS 修補檔。修補後的副本會儲存在 ROM 旁邊，原始檔案保持不變。</string>
+    <string name="patch_empty_title">選擇 ROM 和修補檔</string>
+    <string name="patch_file_label">修補檔</string>
+    <string name="patch_folder_access_body">Mimir 還無法寫入 %1$s 所在的資料夾。請選擇該資料夾，讓 Mimir 能在其中儲存修補後的副本。</string>
+    <string name="patch_folder_access_title">允許儲存到 ROM 旁邊</string>
+    <string name="patch_format_detail">%1$s 修補檔</string>
+    <string name="patch_no_patch">未選擇修補檔</string>
+    <string name="patch_no_rom">未選擇 ROM</string>
+    <string name="patch_output_exists">該資料夾中已有同名檔案，將被取代。</string>
+    <string name="patch_output_folder">儲存到 ROM 旁邊的 %1$s</string>
+    <string name="patch_output_title">修補後的副本</string>
+    <string name="patch_rom_label">ROM</string>
+    <string name="rom_archive_format">封存格式</string>
+    <string name="stats_by_tool">依工具</string>
+    <string name="stats_empty">使用工具後，總計會顯示在這裡。</string>
+    <plurals name="stats_games">
+        <item quantity="other">%1$d 款遊戲</item>
+    </plurals>
+    <string name="stats_games_compressed">已壓縮的遊戲</string>
+    <string name="stats_not_used">尚未使用</string>
+    <string name="stats_saved_value">節省 %1$s</string>
+    <string name="stats_since">自 %1$s 起統計</string>
+    <string name="stats_space_saved">節省的空間</string>
 </resources>

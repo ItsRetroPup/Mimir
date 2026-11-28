@@ -5,7 +5,7 @@
     <string name="goal_create_vita_shortcuts">Vita 바로가기 만들기</string><string name="tool_vita_shortcuts">Vita 바로가기</string><string name="tool_vita_shortcuts_description">내장된 PS Vita 타이틀 목록을 검색하고 Vita3K에 설치된 게임의 .psvita 또는 .dpt 바로 가기를 저장해 프런트엔드에서 표시하고 실행할 수 있게 합니다.</string>
     <string name="goal_setup_esde">ES-DE 설정</string><string name="tool_esde_systems">ES-DE 시스템</string><string name="tool_esde_systems_description">Android용 ES-DE의 최신 커뮤니티 사용자 지정 시스템을 내려받아 각 시스템을 ROM 폴더에 연결하고 ES-DE의 custom_systems 폴더에 설치합니다. 불러오려면 ES-DE를 다시 시작하세요.</string>
     <string name="goal_convert_switch_packages">Switch 패키지 변환</string><string name="tool_nsz_to_nsp">NSZ에서 NSP로</string><string name="tool_nsz_to_nsp_description">Switch .nsz 파일을 NSZ를 읽지 못하는 에뮬레이터를 위해 완전한 .nsp 패키지로 압축 해제합니다. 본인의 prod.keys가 필요합니다. .nsz 파일은 그대로 유지됩니다.</string>
-    <string name="goal_compress_cartridge_roms">카트리지 ROM 압축</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">카트리지 ROM(Game Boy, GBA, DS, NES, SNES, N64, Mega Drive 등)을 각각 .zip 또는 .7z로 압축해 공간을 절약합니다. 대부분의 에뮬레이터는 zip을 바로 엽니다. 압축하지 않은 ROM은 삭제됩니다.</string>
+    <string name="goal_compress_cartridge_roms">카트리지 ROM 압축</string><string name="tool_romzipper">RomZipper</string><string name="tool_romzipper_description">카트리지 ROM을 각각 별도의 .zip 또는 .7z 압축 파일로 만듭니다. 압축 파일을 만든 뒤 Mimir가 원본 ROM을 삭제합니다.</string>
     <string name="goal_compress_disc_images">디스크 이미지 압축</string><string name="tool_chdman">CHDMan</string><string name="tool_chdman_description">PS1, PS2, PS3, PSP, Saturn, Dreamcast, Sega CD 디스크 이미지(.cue/.bin, .gdi, .iso)를 게임마다 하나의 .chd 파일로 압축합니다. 무손실이므로 게임은 그대로 실행되고 용량은 줄어듭니다.</string>
     <string name="goal_shrink_gamecube_wii">GameCube 및 Wii 게임 줄이기</string><string name="tool_dolphin_rvz">Dolphin RVZ</string><string name="tool_dolphin_rvz_description">GameCube와 Wii .iso 파일을 Dolphin의 무손실 형식인 .rvz로 압축합니다. 게임은 그대로 실행되고 용량은 크게 줄어듭니다. .iso 파일은 그대로 유지됩니다.</string>
     <string name="goal_shrink_3ds">Nintendo 3DS 게임 줄이기</string><string name="tool_azahar_zcci">Azahar ZCCI</string><string name="tool_azahar_zcci_description">복호화된 3DS 게임(.3ds, .cci)을 Azahar에서 바로 실행되는 .zcci로 압축합니다. 암호화된 덤프는 변환할 수 없습니다. 원본 파일은 그대로 유지됩니다.</string><string name="goal_shrink_xbox">Xbox 게임 줄이기</string><string name="tool_xbox_xiso">Xbox XISO</string><string name="tool_xbox_xiso_description">Redump Xbox .iso 파일에서 사용하지 않는 비디오 파티션과 여백을 제거합니다. 줄인 XISO가 원본을 대체하며 xemu와 Hakux에서 실행됩니다.</string><string name="goal_shrink_switch">Switch 게임 줄이기</string><string name="tool_nsp_to_nsz">NSP에서 NSZ로</string><string name="tool_nsp_to_nsz_description">Switch .nsp 패키지를 Eden, Citron 등 Switch 에뮬레이터가 바로 설치할 수 있는 .nsz로 압축합니다. 압축 후 각 NSZ를 검증합니다. 본인의 prod.keys가 필요합니다. .nsp 파일은 그대로 유지됩니다.</string>
@@ -91,7 +91,7 @@
         <item quantity="other">멀티 디스크 세트 %1$d개 감지됨, %2$d개 선택됨.</item>
     </plurals>
     <plurals name="preview_zip_summary">
-        <item quantity="other">ZIP 대상 목록과 일치하는 ROM %1$d개, %2$d개 선택됨.</item>
+        <item quantity="other">ROM %1$d개를 압축할 수 있음, %2$d개 선택됨.</item>
     </plurals>
     <plurals name="preview_items_summary">
         <item quantity="other">항목 %1$d개 준비됨, %2$d개 선택됨.</item>
@@ -164,7 +164,7 @@
         <item quantity="other">ROM 파일 %1$d개에서 멀티 디스크 게임을 확인하는 중…</item>
     </plurals>
     <plurals name="scan_checking_zip">
-        <item quantity="other">ROM 파일 %1$d개에서 ZIP 호환 형식을 확인하는 중…</item>
+        <item quantity="other">ROM 파일 %1$d개의 지원 형식 확인 중…</item>
     </plurals>
     <plurals name="scan_checking_chd">
         <item quantity="other">%2$s 이미지 %1$d개의 CHD 변환을 확인하는 중…</item>
@@ -173,7 +173,7 @@
         <item quantity="other">파일 %1$d개의 %2$s 변환을 확인하는 중…</item>
     </plurals>
     <string name="msg_none_multidisc">멀티 디스크 게임을 찾지 못했습니다.</string>
-    <string name="msg_none_zip">ZIP 호환 ROM을 찾지 못했습니다.</string>
+    <string name="msg_none_zip">지원되는 ROM을 찾지 못했습니다.</string>
     <string name="msg_none_converter">%1$s 호환 파일을 찾지 못했습니다.</string>
     <string name="msg_none_vita">대기 중인 Vita 바로가기가 없습니다.</string>
     <string name="msg_none_esde">불러온 ES-DE 시스템이 없습니다.</string>
@@ -186,18 +186,18 @@
     <string name="msg_conversion_stopped">변환을 중지했습니다.</string>
     <string name="msg_apply_failed">적용에 실패했습니다.</string>
     <string name="scan_start_multidisc">ROM 파일에서 멀티 디스크 게임을 스캔하는 중…</string>
-    <string name="scan_start_zip">ROM 파일에서 ZIP 호환 형식을 스캔하는 중…</string>
+    <string name="scan_start_zip">ROM 파일에서 지원 형식을 검색하는 중…</string>
     <string name="scan_start_tool">ROM 파일에서 %1$s 호환 파일을 스캔하는 중…</string>
     <string name="scan_start_files">ROM 파일을 스캔하는 중…</string>
     <string name="scan_activity_multidisc">멀티 디스크 게임 스캔 중</string>
-    <string name="scan_activity_zip">ZIP 호환 ROM 스캔 중</string>
+    <string name="scan_activity_zip">지원되는 ROM 검색 중</string>
     <string name="scan_activity_tool">%1$s 호환 파일 스캔 중</string>
     <string name="scan_activity_files">ROM 파일 스캔 중</string>
     <plurals name="scan_files_checked">
         <item quantity="other">%1$s: 파일 %2$d개 확인됨</item>
     </plurals>
     <string name="apply_activity_organizing">ROM 정리 중</string>
-    <string name="apply_activity_zipping">ROM ZIP 압축 중</string>
+    <string name="apply_activity_zipping">ROM 압축 중</string>
     <string name="apply_activity_converting">%1$s(으)로 변환 중</string>
     <string name="apply_activity_shortcuts">바로가기 만드는 중</string>
     <string name="apply_activity_esde">ES-DE 시스템 업데이트 중</string>
@@ -297,4 +297,60 @@
     <plurals name="msg_chd_cdi_skipped">
         <item quantity="other">Dreamcast .cdi 파일 %1$d개를 건너뛰었습니다. CHDMan은 DiscJuggler 이미지를 변환할 수 없지만 Flycast와 Redream에서는 그대로 실행됩니다.</item>
     </plurals>
+    <string name="action_choose_patch">패치 선택</string>
+    <string name="action_choose_rom">ROM 선택</string>
+    <string name="action_patch_rom">ROM 패치</string>
+    <string name="action_view_source">소스 코드 보기</string>
+    <string name="apply_activity_patching">ROM 패치 중</string>
+    <plurals name="apply_body_archive">
+        <item quantity="other">선택한 ROM %1$d개를 %2$s 형식으로 압축할까요? 압축 파일을 만든 뒤 Mimir가 원본을 삭제합니다.</item>
+    </plurals>
+    <string name="legend_patch">패치</string>
+    <string name="licenses">라이선스</string>
+    <string name="licenses_intro">Mimir는 다음 오픈 소스 도구, 라이브러리, 글꼴로 만들어졌습니다. 항목을 선택하면 라이선스를 읽고 소스 코드를 찾을 수 있습니다.</string>
+    <string name="licenses_revision">소스 리비전 %1$s</string>
+    <string name="licenses_this_app">이 앱</string>
+    <string name="licenses_upstream_body">이 파일들은 도구를 사용할 때 Mimir가 다운로드합니다. 원래 프로젝트의 조건이 계속 적용됩니다.</string>
+    <string name="licenses_upstream_terms">원래 프로젝트 조건</string>
+    <string name="licenses_used_by">%1$s에서 사용</string>
+    <string name="licenses_used_throughout">Mimir 전체에서 사용</string>
+    <string name="msg_chd_cache_space">%1$s을(를) 변환할 공간이 부족합니다. CHDMan은 내부 저장소의 복사본으로 작업하므로 약 %2$s의 여유 공간이 필요하지만 %3$s만 남아 있습니다.</string>
+    <string name="msg_patch_damaged">이 패치 파일이 손상되었습니다. 체크섬이 일치하지 않습니다. 다시 다운로드해 보세요.</string>
+    <string name="msg_patch_failed">패치하지 못했습니다.</string>
+    <string name="msg_patch_folder_mismatch">그 폴더에 %1$s이(가) 없습니다. ROM이 있는 폴더를 선택하세요.</string>
+    <string name="msg_patch_malformed">이 패치 파일이 불완전하거나 손상되었습니다. 다시 다운로드해 보세요.</string>
+    <string name="msg_patch_not_supported">그 파일은 IPS, UPS, BPS 패치가 아닙니다.</string>
+    <string name="msg_patch_read_failed">선택한 파일을 읽을 수 없습니다.</string>
+    <string name="msg_patch_result_mismatch">패치된 ROM이 패치가 예상하는 결과와 일치하지 않습니다. 패치가 만들어진 버전과 다른 버전의 ROM일 가능성이 높습니다.</string>
+    <string name="msg_patch_too_large">이 ROM은 너무 커서 이 기기에서 패치할 수 없습니다.</string>
+    <string name="msg_patch_unknown_format">%1$s은(는) IPS, UPS, BPS 패치가 아닙니다.</string>
+    <string name="msg_patch_wrong_rom">이 패치는 이 ROM의 다른 버전용입니다. 패치에 필요한 지역과 리비전을 확인하세요.</string>
+    <string name="msg_patched">%1$s을(를) %2$s에 저장했습니다.</string>
+    <string name="msg_patching">%1$s 패치 중…</string>
+    <string name="patch_confirm_body">%1$s을(를) %2$s에 적용하고 결과를 같은 폴더에 %3$s(으)로 저장합니다. 원본 ROM은 변경되지 않습니다.</string>
+    <string name="patch_confirm_replace">%1$s이(가) 이미 있으며 교체됩니다. Mimir는 이 작업을 되돌릴 수 없습니다.</string>
+    <string name="patch_confirm_title">이 ROM을 패치할까요?</string>
+    <string name="patch_empty_body">Mimir는 IPS, UPS, BPS 패치를 적용합니다. 패치된 복사본은 ROM 옆에 저장되고 원본은 그대로 유지됩니다.</string>
+    <string name="patch_empty_title">ROM과 패치 선택</string>
+    <string name="patch_file_label">패치 파일</string>
+    <string name="patch_folder_access_body">Mimir가 아직 %1$s이(가) 있는 폴더에 쓸 수 없습니다. 패치된 복사본을 저장할 수 있도록 그 폴더를 선택하세요.</string>
+    <string name="patch_folder_access_title">ROM 옆에 저장 허용</string>
+    <string name="patch_format_detail">%1$s 패치</string>
+    <string name="patch_no_patch">선택한 패치 없음</string>
+    <string name="patch_no_rom">선택한 ROM 없음</string>
+    <string name="patch_output_exists">그 폴더에 같은 이름의 파일이 이미 있으며 교체됩니다.</string>
+    <string name="patch_output_folder">ROM 옆 %1$s에 저장</string>
+    <string name="patch_output_title">패치된 복사본</string>
+    <string name="patch_rom_label">ROM</string>
+    <string name="rom_archive_format">압축 형식</string>
+    <string name="stats_by_tool">도구별</string>
+    <string name="stats_empty">도구를 사용하면 여기에 합계가 쌓입니다.</string>
+    <plurals name="stats_games">
+        <item quantity="other">게임 %1$d개</item>
+    </plurals>
+    <string name="stats_games_compressed">압축한 게임</string>
+    <string name="stats_not_used">아직 사용 안 함</string>
+    <string name="stats_saved_value">%1$s 절약</string>
+    <string name="stats_since">%1$s부터 집계</string>
+    <string name="stats_space_saved">절약한 공간</string>
 </resources>
