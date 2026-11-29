@@ -159,6 +159,7 @@
     <string name="msg_keys_imported">prod.keys 已匯入並儲存在此裝置上。</string>
     <string name="msg_keys_import_failed">無法匯入 prod.keys。</string>
     <string name="msg_select_rom_folder_first">請先選取 ROM 資料夾。</string>
+    <string name="msg_rom_folder_access_lost">Mimir 無法再開啟 %1$s。重新安裝應用程式後，Android 會忘記資料夾存取權。請重新選取 ROM 資料夾。</string>
     <string name="msg_import_keys_first">掃描 NSZ 套件之前，請先匯入 prod.keys 檔案。</string>
     <plurals name="scan_checking_multidisc">
         <item quantity="other">正在檢查 %1$d 個 ROM 檔案中的多光碟遊戲…</item>

@@ -159,6 +159,7 @@
     <string name="msg_keys_imported">prod.keys をインポートし、このデバイスに保存しました。</string>
     <string name="msg_keys_import_failed">prod.keys をインポートできません。</string>
     <string name="msg_select_rom_folder_first">先に ROM フォルダーを選択してください。</string>
+    <string name="msg_rom_folder_access_lost">Mimir は %1$s を開けなくなりました。アプリを再インストールすると、Android はフォルダーへのアクセス許可を忘れます。ROM フォルダーをもう一度選択してください。</string>
     <string name="msg_import_keys_first">NSZ パッケージをスキャンする前に prod.keys ファイルをインポートしてください。</string>
     <plurals name="scan_checking_multidisc">
         <item quantity="other">%1$d 件の ROM ファイルでマルチディスクゲームを確認中…</item>

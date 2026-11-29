@@ -190,6 +190,7 @@
     <string name="msg_keys_imported">prod.keys importado e salvo neste dispositivo.</string>
     <string name="msg_keys_import_failed">Não foi possível importar prod.keys.</string>
     <string name="msg_select_rom_folder_first">Selecione primeiro uma pasta de ROMs.</string>
+    <string name="msg_rom_folder_access_lost">O Mimir não consegue mais abrir %1$s. O Android esquece o acesso às pastas quando um app é reinstalado. Escolha a pasta de ROMs de novo.</string>
     <string name="msg_import_keys_first">Importe um arquivo prod.keys antes de verificar pacotes NSZ.</string>
     <plurals name="scan_checking_multidisc">
         <item quantity="one">Verificando %1$d arquivo de ROM em busca de jogos multidisco…</item>

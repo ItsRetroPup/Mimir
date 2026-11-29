@@ -175,6 +175,7 @@
     <string name="msg_keys_imported">prod.keys importiert und auf diesem Gerät gespeichert.</string>
     <string name="msg_keys_import_failed">prod.keys konnte nicht importiert werden.</string>
     <string name="msg_select_rom_folder_first">Wähle zuerst einen ROM-Ordner aus.</string>
+    <string name="msg_rom_folder_access_lost">Mimir kann %1$s nicht mehr öffnen. Android vergisst den Ordnerzugriff, wenn eine App neu installiert wird. Wähle den ROM-Ordner erneut aus.</string>
     <string name="msg_import_keys_first">Importiere eine prod.keys-Datei, bevor du NSZ-Pakete scannst.</string>
     <plurals name="scan_checking_multidisc">
         <item quantity="one">%1$d ROM-Datei wird auf Multi-Disc-Spiele geprüft …</item>

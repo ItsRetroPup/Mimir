@@ -48,6 +48,13 @@ class RomTreeRepository(private val context: Context) {
         }
     }
 
+    /**
+     * True while Android still lets Mimir read [treeUri]. Android drops these grants when the app
+     * is uninstalled, so a folder saved before a reinstall can no longer be opened.
+     */
+    fun hasFolderAccess(treeUri: Uri): Boolean =
+        context.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri == treeUri }
+
     fun storageInfo(rootUri: Uri): StorageInfo? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         return runCatching {
@@ -189,6 +196,7 @@ class RomTreeRepository(private val context: Context) {
                 collector = this,
                 counter = counter,
                 shouldStop = shouldStop,
+                skipHiddenAndUnreadable = true,
             )
         }
         return ChdPlanner.groupBySignature(found)
@@ -491,12 +499,32 @@ class RomTreeRepository(private val context: Context) {
         collector: MutableList<RomEntry>,
         counter: FileCounter,
         shouldStop: (() -> Boolean)? = null,
+        /**
+         * True when walking a whole picked folder rather than a system folder. Hidden folders are
+         * skipped, as other scans do, and a subfolder Android won't list, such as an SD card's
+         * "System Volume Information", is passed over instead of failing the whole scan.
+         */
+        skipHiddenAndUnreadable: Boolean = false,
     ) {
         if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
-        val children = listChildren(treeUri, documentId)
+        val isSubfolder = sourceSegments.isNotEmpty()
+        val children = if (skipHiddenAndUnreadable && isSubfolder) {
+            try {
+                listChildren(treeUri, documentId)
+            } catch (error: SecurityException) {
+                emptyList()
+            } catch (error: IllegalArgumentException) {
+                // Android's storage provider reports an unreadable folder this way too.
+                emptyList()
+            }
+        } else {
+            listChildren(treeUri, documentId)
+        }
         children.forEach { child ->
             if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
             when {
+                child.isDirectory && skipHiddenAndUnreadable && child.name.startsWith(".") -> Unit
+
                 child.isDirectory -> walkChdDirectory(
                     treeUri = treeUri,
                     documentId = child.documentId,
@@ -506,6 +534,7 @@ class RomTreeRepository(private val context: Context) {
                     collector = collector,
                     counter = counter,
                     shouldStop = shouldStop,
+                    skipHiddenAndUnreadable = skipHiddenAndUnreadable,
                 )
 
                 child.isFile -> {

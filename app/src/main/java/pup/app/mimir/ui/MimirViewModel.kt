@@ -154,6 +154,8 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MimirUiState> = _uiState.asStateFlow()
 
     init {
+        // Checked at launch, so a folder lost to a reinstall asks to be picked again before any scan.
+        forgetRomFolderIfAccessLost()
         viewModelScope.launch(Dispatchers.IO) {
             val catalog = runCatching { repository.loadVitaShortcutCatalog() }.getOrElse { emptyList() }
             vitaCatalog = catalog
@@ -552,6 +554,28 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Forgets the saved ROM folder when Android no longer lets Mimir read it, and asks for it again.
+     * Without this, every scan fails with "Permission denial" until the folder is picked again.
+     * Returns true when the folder was forgotten.
+     */
+    private fun forgetRomFolderIfAccessLost(): Boolean {
+        val uri = _uiState.value.selectedFolderUri ?: return false
+        if (repository.hasFolderAccess(uri)) return false
+        val lostName = _uiState.value.selectedFolderName
+        prefs.edit().remove(KEY_URI).remove(KEY_LABEL).apply()
+        _uiState.update {
+            it.copy(
+                selectedFolderUri = null,
+                selectedFolderName = strings.text(R.string.no_rom_folder_selected),
+                previewPlan = null,
+                selectedChangePaths = emptySet(),
+                message = failure(R.string.msg_rom_folder_access_lost, lostName),
+            )
+        }
+        return true
+    }
+
     fun onVitaOutputSelected(uri: Uri) {
         val label = treeLabel(uri)
         prefs.edit()
@@ -698,6 +722,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(message = info(R.string.msg_select_rom_folder_first)) }
                     return
                 }
+                if (forgetRomFolderIfAccessLost()) return
                 if (mode == ToolMode.Converter &&
                     currentState.selectedConverterTool.needsProdKeys &&
                     !currentState.nszKeysConfigured
