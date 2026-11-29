@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets Mimir open Android's installer for an update it downloaded. Android still asks the user. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Keeps a long batch running while the screen is off. Android shows a notification for it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -30,6 +33,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- Holds Mimir in the foreground while a batch converts or zips games; see BackgroundWork. -->
+        <service
+            android:name="pup.app.mimir.data.BackgroundWorkService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- Lets AppCompat store and restore the in-app language choice before Android 13. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

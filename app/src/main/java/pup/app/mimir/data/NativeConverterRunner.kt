@@ -50,7 +50,9 @@ class NativeConverterRunner(private val context: Context) {
             converterProgress?.invoke(0f)
             var outputLog = ""
             val logReader = thread(start = true, isDaemon = true) {
-                outputLog = readConverterOutput(process.inputStream, converterProgress)
+                // An exception thrown on a plain thread like this one closes the whole app, so a read
+                // error (Stop closes the stream while it is being read) only ends the log here.
+                outputLog = runCatching { readConverterOutput(process.inputStream, converterProgress) }.getOrDefault("")
             }
             while (process.isAlive) {
                 if (cancellation?.shouldInterruptCurrentOperation() == true) {

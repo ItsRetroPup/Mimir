@@ -25,7 +25,11 @@ class UsageStatsStore(context: Context) {
         return UsageStats(sinceMillis = since, tools = tools)
     }
 
-    /** Adds one run's results to the stored totals and returns the new totals. */
+    /**
+     * Adds results to the stored totals and returns the new totals. It is called after every
+     * finished game, so it writes with commit(): that waits until the totals are on disk, whereas
+     * apply() writes later and can lose the last game if the app is killed straight after.
+     */
     @Synchronized
     fun record(key: String, games: Int, spaceSavedBytes: Long): UsageStats {
         val updated = load().record(key, games, spaceSavedBytes)
@@ -33,7 +37,7 @@ class UsageStatsStore(context: Context) {
         prefs.edit()
             .putInt(GAMES_PREFIX + key, usage.games)
             .putLong(SAVED_PREFIX + key, usage.spaceSavedBytes)
-            .apply()
+            .commit()
         return updated
     }
 
