@@ -225,6 +225,9 @@
     </plurals>
     <string name="msg_changes_applied">Alterações aplicadas.</string>
     <string name="msg_conversion_stopped">Conversão interrompida.</string>
+    <string name="work_channel_name">Trabalho em segundo plano</string>
+    <string name="work_notification_title">Processando seus jogos</string>
+    <string name="work_notification_text">O Mimir continua com a tela desligada. Abra o app para ver o progresso.</string>
     <string name="msg_apply_failed">Falha ao aplicar.</string>
     <string name="scan_start_multidisc">Verificando arquivos de ROM em busca de jogos multidisco…</string>
     <string name="scan_start_zip">Procurando formatos compatíveis nos arquivos de ROM…</string>

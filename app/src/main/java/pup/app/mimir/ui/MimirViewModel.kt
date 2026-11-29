@@ -24,6 +24,7 @@ import pup.app.mimir.data.RomPatchRunner
 import pup.app.mimir.data.RomTreeRepository
 import pup.app.mimir.data.StopRequest
 import pup.app.mimir.data.UsageStatsStore
+import pup.app.mimir.data.BackgroundWork
 import pup.app.mimir.domain.ChdDiscType
 import pup.app.mimir.domain.ChdPlanner
 import pup.app.mimir.domain.ChdSystem
@@ -36,6 +37,7 @@ import pup.app.mimir.domain.PatchException
 import pup.app.mimir.domain.PatchFailure
 import pup.app.mimir.domain.PatchFormat
 import pup.app.mimir.domain.RomPatcher
+import pup.app.mimir.domain.RunTally
 import pup.app.mimir.domain.ToolMode
 import pup.app.mimir.domain.UsageStats
 import pup.app.mimir.domain.VitaAppIdPlanner
@@ -156,6 +158,11 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // Checked at launch, so a folder lost to a reinstall asks to be picked again before any scan.
         forgetRomFolderIfAccessLost()
+        // Anything left in the cache is from a batch that was killed. The check skips the rare case
+        // where the screen was closed and reopened while a batch is still running.
+        if (!BackgroundWork.active.value) {
+            viewModelScope.launch(Dispatchers.IO) { runCatching { executor.clearLeftoverWork() } }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val catalog = runCatching { repository.loadVitaShortcutCatalog() }.getOrElse { emptyList() }
             vitaCatalog = catalog
@@ -804,9 +811,11 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val cancellation = OperationCancellation()
             activeCancellation = cancellation
-            // What finished before a stop or failure still counts toward the stats.
-            var finishedOperations = 0
-            var savedBytes = 0L
+            // Stats are saved after every finished game, so a stop, failure or crash keeps them.
+            val statsKey = UsageStats.keyFor(plan.mode, converter).takeIf { UsageStats.savesSpace(plan.mode, converter) }
+            val tally = RunTally()
+            // Keeps the app running while the screen is off or another app is open (see BackgroundWork).
+            BackgroundWork.begin(getApplication<Application>())
             _uiState.update {
                 it.copy(
                     isBusy = true,
@@ -827,8 +836,10 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                 rootUri = uri,
                 plan = plan,
                 onProgress = { completed, total, saved, original ->
-                    finishedOperations = completed
-                    savedBytes = saved
+                    if (statsKey != null) {
+                        val added = tally.advance(plan.completedChanges(completed), saved)
+                        recordUsage(statsKey, added.games, added.spaceSavedBytes)
+                    }
                     _uiState.update {
                         it.copy(
                             operationProgressLabel = applyProgressLabel(plan.mode, completed, total),
@@ -870,11 +881,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 cancellation = cancellation,
             )
-                .also {
-                    if (UsageStats.savesSpace(plan.mode, converter)) {
-                        recordUsage(UsageStats.keyFor(plan.mode, converter), plan.completedChanges(finishedOperations), savedBytes)
-                    }
-                }
+                .also { BackgroundWork.end() }
                 .onSuccess { result ->
                     _uiState.update {
                         it.copy(

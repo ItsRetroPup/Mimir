@@ -185,6 +185,9 @@
     </plurals>
     <string name="msg_changes_applied">更改已应用。</string>
     <string name="msg_conversion_stopped">转换已停止。</string>
+    <string name="work_channel_name">后台任务</string>
+    <string name="work_notification_title">正在处理你的游戏</string>
+    <string name="work_notification_text">屏幕关闭时 Mimir 也会继续运行。打开应用即可查看进度。</string>
     <string name="msg_apply_failed">应用失败。</string>
     <string name="scan_start_multidisc">正在扫描 ROM 文件中的多光盘游戏…</string>
     <string name="scan_start_zip">正在扫描 ROM 文件中受支持的格式…</string>

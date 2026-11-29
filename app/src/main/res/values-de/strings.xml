@@ -206,6 +206,9 @@
     </plurals>
     <string name="msg_changes_applied">Änderungen angewendet.</string>
     <string name="msg_conversion_stopped">Konvertierung gestoppt.</string>
+    <string name="work_channel_name">Hintergrundarbeit</string>
+    <string name="work_notification_title">Deine Spiele werden verarbeitet</string>
+    <string name="work_notification_text">Mimir arbeitet weiter, auch wenn der Bildschirm aus ist. Öffne die App, um den Fortschritt zu sehen.</string>
     <string name="msg_apply_failed">Anwenden fehlgeschlagen.</string>
     <string name="scan_start_multidisc">ROM-Dateien werden nach Multi-Disc-Spielen durchsucht …</string>
     <string name="scan_start_zip">ROM-Dateien werden nach unterstützten Formaten durchsucht …</string>

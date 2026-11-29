@@ -185,6 +185,9 @@
     </plurals>
     <string name="msg_changes_applied">変更を適用しました。</string>
     <string name="msg_conversion_stopped">変換を停止しました。</string>
+    <string name="work_channel_name">バックグラウンド処理</string>
+    <string name="work_notification_title">ゲームを処理中</string>
+    <string name="work_notification_text">画面がオフでもMimirは処理を続けます。開くと進行状況を確認できます。</string>
     <string name="msg_apply_failed">適用に失敗しました。</string>
     <string name="scan_start_multidisc">ROM ファイルからマルチディスクゲームをスキャン中…</string>
     <string name="scan_start_zip">ROM ファイルの対応形式をスキャン中…</string>
