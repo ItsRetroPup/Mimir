@@ -1,15 +1,9 @@
 package pup.app.mimir.data
 
 import android.content.Context
-import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import pup.app.mimir.domain.FileOperation
-import pup.app.mimir.domain.ImageReader
 import pup.app.mimir.domain.Xiso
-import java.io.FileInputStream
-import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 
 /**
  * Rewrites Xbox disc images as trimmed XISOs directly through the Storage Access Framework, without
@@ -18,7 +12,7 @@ import java.nio.channels.FileChannel
 class XisoRunner(private val context: Context) {
     /** Returns the XDVDFS partition offset, 0 for an existing XISO, or null for a non-Xbox image. */
     fun partitionOffset(file: DocumentFile): Long? = runCatching {
-        withReader(file.uri) { reader, size -> Xiso.findPartitionOffset(reader, size) }
+        context.withImageReader(file.uri) { reader, size -> Xiso.findPartitionOffset(reader, size) }
     }.getOrNull()
 
     /** Replaces the source image with its XISO and returns the new image size in bytes. */
@@ -39,7 +33,7 @@ class XisoRunner(private val context: Context) {
         val outputSize = try {
             context.contentResolver.openOutputStream(temp.uri, "w").use { output ->
                 requireNotNull(output) { "Unable to write ${temp.name}" }
-                withReader(source.uri) { reader, size ->
+                context.withImageReader(source.uri) { reader, size ->
                     Xiso.rewrite(
                         reader = reader,
                         imageSize = size,
@@ -65,26 +59,6 @@ class XisoRunner(private val context: Context) {
             "The XISO for ${operation.sourcePath} was saved as ${temp.name} but could not be renamed."
         }
         return outputSize
-    }
-
-    private fun <T> withReader(uri: Uri, block: (ImageReader, Long) -> T): T {
-        val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-            ?: throw IOException("Unable to read $uri")
-        return descriptor.use {
-            FileInputStream(it.fileDescriptor).channel.use { channel ->
-                block(ChannelImageReader(channel), channel.size())
-            }
-        }
-    }
-
-    private class ChannelImageReader(private val channel: FileChannel) : ImageReader {
-        override fun readFully(position: Long, buffer: ByteArray, offset: Int, length: Int) {
-            val target = ByteBuffer.wrap(buffer, offset, length)
-            while (target.hasRemaining()) {
-                val read = channel.read(target, position + (target.position() - offset))
-                if (read < 0) throw IOException("Unexpected end of disc image.")
-            }
-        }
     }
 
     private companion object {

@@ -8,9 +8,13 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import pup.app.mimir.domain.ChdPlanner
 import pup.app.mimir.domain.ChdSystem
+import pup.app.mimir.domain.ConverterTool
 import pup.app.mimir.domain.RomEntry
 import pup.app.mimir.domain.SystemFolders
+import pup.app.mimir.domain.ThreeDsRom
+import pup.app.mimir.domain.ThreeDsRomState
 import pup.app.mimir.domain.ParamSfoParser
 import pup.app.mimir.domain.VitaApp
 import pup.app.mimir.domain.VitaShortcutFormat
@@ -130,7 +134,7 @@ class RomTreeRepository(private val context: Context) {
      * Scans every CHD system's folders, keyed by system. The ROM root is listed once and shared by
      * every system, since an ES-DE root holds well over a hundred folders. Files loose in the root
      * count only when the root is itself a system folder, since an .iso alone can't say which
-     * console it is for.
+     * console it is for. A folder with no system folders at all is scanned by file type instead.
      */
     fun scanChdSystems(
         rootUri: Uri,
@@ -142,6 +146,13 @@ class RomTreeRepository(private val context: Context) {
         val rootChildren = listChildren(root.uri, DocumentsContract.getDocumentId(root.uri))
         // One counter for every system, so the label keeps counting up rather than restarting.
         val counter = FileCounter(onFileScanned)
+        val hasSystemFolder = ChdSystem.entries.any { system ->
+            SystemFolders.matches(rootName, system.folderAliases) ||
+                rootChildren.any { it.isDirectory && SystemFolders.matches(it.name, system.folderAliases) }
+        }
+        if (!hasSystemFolder) {
+            return scanImagesBySignature(root.uri, DocumentsContract.getDocumentId(root.uri), counter, shouldStop)
+        }
         return ChdSystem.entries.associateWith { system ->
             scanSystemFolders(
                 treeUri = root.uri,
@@ -154,6 +165,33 @@ class RomTreeRepository(private val context: Context) {
                 shouldStop = shouldStop,
             )
         }.filterValues { it.isNotEmpty() }
+    }
+
+    /**
+     * Used when the picked folder isn't a ROM root, such as a folder of Dreamcast games or a single
+     * game's folder. With no system folder to go by, a file counts only when its extension belongs
+     * to one system, as a .gdi belongs to the Dreamcast. A .cue or .iso could be for any of several
+     * consoles, so those still need a system folder.
+     */
+    private fun scanImagesBySignature(
+        treeUri: Uri,
+        rootDocumentId: String,
+        counter: FileCounter,
+        shouldStop: (() -> Boolean)?,
+    ): Map<ChdSystem, List<RomEntry>> {
+        val found = buildList {
+            walkChdDirectory(
+                treeUri = treeUri,
+                documentId = rootDocumentId,
+                sourceSegments = emptyList(),
+                outputSegments = emptyList(),
+                supportedExtensions = ChdPlanner.extensionsWithOneSystem.keys + "chd",
+                collector = this,
+                counter = counter,
+                shouldStop = shouldStop,
+            )
+        }
+        return ChdPlanner.groupBySignature(found)
     }
 
     private fun scanSystemFolders(
@@ -214,6 +252,42 @@ class RomTreeRepository(private val context: Context) {
             offset != null && offset != 0L
         }
     }
+
+    /**
+     * Reads each .3ds/.cci header and sorts out the ROMs Azahar can't compress. Other files, such as
+     * existing .zcci outputs, are kept so the planner can still spot overwrites.
+     */
+    fun splitAzaharImages(
+        rootUri: Uri,
+        entries: List<RomEntry>,
+        shouldStop: (() -> Boolean)? = null,
+    ): AzaharScan {
+        val root = DocumentFile.fromTreeUri(context, rootUri) ?: return AzaharScan(emptyList(), 0, 0)
+        var encrypted = 0
+        var alreadyCompressed = 0
+        val kept = entries.filter { entry ->
+            if (shouldStop?.invoke() == true) throw OperationStoppedException("Scan stopped by user.")
+            val extension = entry.fileName.substringAfterLast('.', "").lowercase()
+            if (extension !in ConverterTool.AzaharZcci.sourceExtensions) return@filter true
+            val file = root.findRelative(entry.relativePath) ?: return@filter false
+            // An unreadable header is left for Azahar to judge, so it can report its own error.
+            val state = runCatching { context.withImageReader(file.uri, ThreeDsRom::inspect) }.getOrNull()
+            when (state) {
+                ThreeDsRomState.Encrypted -> encrypted++
+                ThreeDsRomState.AlreadyCompressed -> alreadyCompressed++
+                else -> Unit
+            }
+            state != ThreeDsRomState.Encrypted && state != ThreeDsRomState.AlreadyCompressed
+        }
+        return AzaharScan(kept, encrypted, alreadyCompressed)
+    }
+
+    /** The ROMs worth sending to Azahar, and how many were left out and why. */
+    data class AzaharScan(
+        val entries: List<RomEntry>,
+        val encryptedCount: Int,
+        val alreadyCompressedCount: Int,
+    )
 
     fun loadExistingVitaShortcuts(
         rootUri: Uri,

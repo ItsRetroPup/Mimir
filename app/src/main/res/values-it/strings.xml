@@ -345,6 +345,14 @@
         <item quantity="one">Saltato %1$d file .cdi Dreamcast. CHDMan non può convertire le immagini DiscJuggler, ma Flycast e Redream le avviano così come sono.</item>
         <item quantity="other">Saltati %1$d file .cdi Dreamcast. CHDMan non può convertire le immagini DiscJuggler, ma Flycast e Redream le avviano così come sono.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">Saltata %1$d ROM 3DS crittografata. Azahar può comprimere solo ROM decrittate, quindi decrittala prima.</item>
+        <item quantity="other">Saltate %1$d ROM 3DS crittografate. Azahar può comprimere solo ROM decrittate, quindi decrittale prima.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">Saltata %1$d ROM 3DS già compressa.</item>
+        <item quantity="other">Saltate %1$d ROM 3DS già compresse.</item>
+    </plurals>
     <string name="action_choose_patch">Scegli patch</string>
     <string name="action_choose_rom">Scegli ROM</string>
     <string name="action_patch_rom">Applica patch</string>

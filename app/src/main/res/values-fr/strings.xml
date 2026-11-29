@@ -434,6 +434,14 @@
         <item quantity="one">%1$d fichier .cdi Dreamcast ignoré. CHDMan ne peut pas convertir les images DiscJuggler, mais Flycast et Redream les lisent telles quelles.</item>
         <item quantity="other">%1$d fichiers .cdi Dreamcast ignorés. CHDMan ne peut pas convertir les images DiscJuggler, mais Flycast et Redream les lisent telles quelles.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">%1$d ROM 3DS chiffrée ignorée. Azahar ne peut compresser que des ROM déchiffrées : déchiffrez-la d’abord.</item>
+        <item quantity="other">%1$d ROM 3DS chiffrées ignorées. Azahar ne peut compresser que des ROM déchiffrées : déchiffrez-les d’abord.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">%1$d ROM 3DS déjà compressée ignorée.</item>
+        <item quantity="other">%1$d ROM 3DS déjà compressées ignorées.</item>
+    </plurals>
     <plurals name="apply_body_archive">
         <item quantity="one">Archiver %1$d ROM sélectionnée en %2$s ? Mimir supprime l\'original une fois l\'archive écrite.</item>
         <item quantity="other">Archiver %1$d ROM sélectionnées en %2$s ? Mimir supprime chaque original une fois son archive écrite.</item>

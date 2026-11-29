@@ -419,4 +419,12 @@
         <item quantity="one">Skipped %1$d Dreamcast .cdi file. CHDMan can\'t convert DiscJuggler images, but Flycast and Redream play them as they are.</item>
         <item quantity="other">Skipped %1$d Dreamcast .cdi files. CHDMan can\'t convert DiscJuggler images, but Flycast and Redream play them as they are.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">Skipped %1$d encrypted 3DS ROM. Azahar can only compress decrypted ROMs, so decrypt it first.</item>
+        <item quantity="other">Skipped %1$d encrypted 3DS ROMs. Azahar can only compress decrypted ROMs, so decrypt them first.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">Skipped %1$d 3DS ROM that is already compressed.</item>
+        <item quantity="other">Skipped %1$d 3DS ROMs that are already compressed.</item>
+    </plurals>
 </resources>

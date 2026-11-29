@@ -297,6 +297,12 @@
     <plurals name="msg_chd_cdi_skipped">
         <item quantity="other">Dreamcast の .cdi ファイル %1$d 件をスキップしました。CHDMan は DiscJuggler イメージを変換できませんが、Flycast と Redream ではそのまま遊べます。</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="other">暗号化された 3DS ROM %1$d 件をスキップしました。Azahar は復号済みの ROM しか圧縮できないため、先に復号してください。</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="other">すでに圧縮済みの 3DS ROM %1$d 件をスキップしました。</item>
+    </plurals>
     <string name="action_choose_patch">パッチを選択</string>
     <string name="action_choose_rom">ROM を選択</string>
     <string name="action_patch_rom">ROM にパッチを適用</string>

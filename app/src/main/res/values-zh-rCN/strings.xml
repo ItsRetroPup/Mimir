@@ -297,6 +297,12 @@
     <plurals name="msg_chd_cdi_skipped">
         <item quantity="other">已跳过 %1$d 个 Dreamcast .cdi 文件。CHDMan 无法转换 DiscJuggler 镜像，但 Flycast 和 Redream 可以直接运行它们。</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="other">已跳过 %1$d 个加密的 3DS ROM。Azahar 只能压缩已解密的 ROM，请先将其解密。</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="other">已跳过 %1$d 个已压缩的 3DS ROM。</item>
+    </plurals>
     <string name="action_choose_patch">选择补丁</string>
     <string name="action_choose_rom">选择 ROM</string>
     <string name="action_patch_rom">为 ROM 打补丁</string>

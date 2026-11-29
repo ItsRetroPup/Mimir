@@ -323,6 +323,14 @@
         <item quantity="one">%1$d Dreamcast-.cdi-Datei übersprungen. CHDMan kann keine DiscJuggler-Images umwandeln, aber Flycast und Redream spielen sie direkt ab.</item>
         <item quantity="other">%1$d Dreamcast-.cdi-Dateien übersprungen. CHDMan kann keine DiscJuggler-Images umwandeln, aber Flycast und Redream spielen sie direkt ab.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">%1$d verschlüsselte 3DS-ROM übersprungen. Azahar kann nur entschlüsselte ROMs komprimieren, entschlüssele sie also zuerst.</item>
+        <item quantity="other">%1$d verschlüsselte 3DS-ROMs übersprungen. Azahar kann nur entschlüsselte ROMs komprimieren, entschlüssele sie also zuerst.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">%1$d bereits komprimierte 3DS-ROM übersprungen.</item>
+        <item quantity="other">%1$d bereits komprimierte 3DS-ROMs übersprungen.</item>
+    </plurals>
     <string name="action_choose_patch">Patch wählen</string>
     <string name="action_choose_rom">ROM wählen</string>
     <string name="action_patch_rom">ROM patchen</string>

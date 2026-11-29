@@ -8,6 +8,8 @@ import com.chaquo.python.android.AndroidPlatform
 import pup.app.mimir.domain.ConverterBackend
 import pup.app.mimir.domain.ConverterTool
 import pup.app.mimir.domain.FileOperation
+import pup.app.mimir.domain.ThreeDsRom
+import pup.app.mimir.domain.ThreeDsRomState
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -33,6 +35,7 @@ class NativeConverterRunner(private val context: Context) {
         }
         val source = root.findRelative(operation.sourcePath)
             ?: error("Missing source image: ${operation.sourcePath}")
+        if (operation.tool == ConverterTool.AzaharZcci) requireCompressible3dsRom(source, operation.sourcePath)
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
         try {
@@ -152,6 +155,20 @@ class NativeConverterRunner(private val context: Context) {
             }
         }
         return stagedSource
+    }
+
+    /**
+     * Fails early, before a multi-gigabyte copy, when Azahar would refuse the ROM anyway. Azahar
+     * only reports "Failed to get compress info", which doesn't say what is wrong with the file.
+     */
+    private fun requireCompressible3dsRom(source: DocumentFile, sourcePath: String) {
+        val state = runCatching { context.withImageReader(source.uri, ThreeDsRom::inspect) }.getOrNull()
+        require(state != ThreeDsRomState.Encrypted) {
+            "$sourcePath is an encrypted 3DS ROM. Azahar can only compress decrypted ROMs, so decrypt it first."
+        }
+        require(state != ThreeDsRomState.AlreadyCompressed) {
+            "$sourcePath is already compressed with Z3DS, so there is nothing to do."
+        }
     }
 
     private fun commandFor(

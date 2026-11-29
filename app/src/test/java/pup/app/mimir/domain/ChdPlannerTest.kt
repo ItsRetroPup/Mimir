@@ -180,4 +180,35 @@ class ChdPlannerTest {
         assertEquals(ChdDiscType.Dvd, (ChdPlanner.withPs2DiscType(ps2, ChdDiscType.Dvd) as FileOperation.ConvertToChd).discType)
         assertEquals(ChdDiscType.Cd, (ChdPlanner.withPs2DiscType(ps1, ChdDiscType.Dvd) as FileOperation.ConvertToChd).discType)
     }
+
+    @Test
+    fun onlyGdiAndCdiBelongToOneSystem() {
+        // A .cue or .iso could be for several consoles, so they can't be matched without a system folder.
+        assertEquals(mapOf("gdi" to ChdSystem.Dreamcast, "cdi" to ChdSystem.Dreamcast), ChdPlanner.extensionsWithOneSystem)
+    }
+
+    @Test
+    fun gdiOutsideSystemFoldersIsPlannedAsDreamcast() {
+        val entriesBySystem = ChdPlanner.groupBySignature(
+            listOf(
+                RomEntry("Crazy Taxi (USA)/Crazy Taxi (USA).gdi", "Crazy Taxi (USA).gdi"),
+                RomEntry("Shenmue (USA)/Shenmue (USA).gdi", "Shenmue (USA).gdi"),
+                RomEntry("Shenmue (USA)/Shenmue (USA).chd", "Shenmue (USA).chd"),
+            ),
+        )
+        assertEquals(setOf(ChdSystem.Dreamcast), entriesBySystem.keys)
+
+        val plan = ChdPlanner.buildPlan(entriesBySystem, ChdDiscType.Cd, deleteOriginalFiles = false)
+        assertEquals(
+            listOf("Crazy Taxi (USA)/Crazy Taxi (USA).chd", "Shenmue (USA)/Shenmue (USA).chd"),
+            plan.changes.map { it.detailPath },
+        )
+        assertEquals(listOf(false, true), plan.changes.map { it.targetAlreadyExists })
+        assertTrue(plan.operations.all { (it as FileOperation.ConvertToChd).discType == ChdDiscType.Cd })
+    }
+
+    @Test
+    fun existingChdsAloneAreNotAPlan() {
+        assertTrue(ChdPlanner.groupBySignature(listOf(RomEntry("Game/Game.chd", "Game.chd"))).isEmpty())
+    }
 }

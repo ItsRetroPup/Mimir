@@ -345,6 +345,14 @@
         <item quantity="one">%1$d arquivo .cdi de Dreamcast foi ignorado. O CHDMan não converte imagens DiscJuggler, mas o Flycast e o Redream as rodam como estão.</item>
         <item quantity="other">%1$d arquivos .cdi de Dreamcast foram ignorados. O CHDMan não converte imagens DiscJuggler, mas o Flycast e o Redream as rodam como estão.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">%1$d ROM de 3DS criptografada foi ignorada. O Azahar só comprime ROMs descriptografadas, então descriptografe-a primeiro.</item>
+        <item quantity="other">%1$d ROMs de 3DS criptografadas foram ignoradas. O Azahar só comprime ROMs descriptografadas, então descriptografe-as primeiro.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">%1$d ROM de 3DS já comprimida foi ignorada.</item>
+        <item quantity="other">%1$d ROMs de 3DS já comprimidas foram ignoradas.</item>
+    </plurals>
     <string name="action_choose_patch">Escolher patch</string>
     <string name="action_choose_rom">Escolher ROM</string>
     <string name="action_patch_rom">Aplicar patch</string>

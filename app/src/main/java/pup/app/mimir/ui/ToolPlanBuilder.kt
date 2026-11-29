@@ -96,24 +96,39 @@ class ToolPlanBuilder(
                     shouldStop = shouldStop,
                 )
                 onProgressLabel(strings.plural(R.plurals.scan_checking_tool, scannedEntries.size, scannedEntries.size, tool.displayName))
-                val entries = if (tool == ConverterTool.XboxXiso) {
-                    repository.filterXboxImagesNeedingXiso(romUri, scannedEntries, shouldStop)
+                // Azahar can't read encrypted or already-compressed 3DS ROMs, so they are left out here.
+                val azaharScan = if (tool == ConverterTool.AzaharZcci) {
+                    repository.splitAzaharImages(romUri, scannedEntries, shouldStop)
                 } else {
-                    scannedEntries
+                    null
+                }
+                val entries = when {
+                    tool == ConverterTool.XboxXiso -> repository.filterXboxImagesNeedingXiso(romUri, scannedEntries, shouldStop)
+                    azaharScan != null -> azaharScan.entries
+                    else -> scannedEntries
                 }
                 val plan = NativeConverterPlanner.buildPlan(entries, tool)
                 val skippedImages = scannedEntries.size - entries.size
-                if (tool == ConverterTool.XboxXiso && plan.changes.isEmpty() && skippedImages > 0) {
-                    // Say why the .iso files found were left out, rather than "nothing found".
-                    plan.copy(conflicts = listOf(strings.plural(R.plurals.msg_xiso_all_trimmed, skippedImages, skippedImages)))
-                } else {
-                    plan
+                when {
+                    tool == ConverterTool.XboxXiso && plan.changes.isEmpty() && skippedImages > 0 ->
+                        // Say why the .iso files found were left out, rather than "nothing found".
+                        plan.copy(conflicts = listOf(strings.plural(R.plurals.msg_xiso_all_trimmed, skippedImages, skippedImages)))
+
+                    azaharScan != null -> plan.copy(notice = azaharNotice(azaharScan))
+
+                    else -> plan
                 }
             }
 
             ToolMode.VitaAppIds, ToolMode.EsDeSystems, ToolMode.RomPatcher -> error("This tool does not use ROM scanning.")
         }
     }
+
+    /** Says why 3DS ROMs were left out of an Azahar plan, or null when none were. */
+    private fun azaharNotice(scan: RomTreeRepository.AzaharScan): String? = listOfNotNull(
+        scan.encryptedCount.takeIf { it > 0 }?.let { strings.plural(R.plurals.msg_zcci_encrypted_skipped, it, it) },
+        scan.alreadyCompressedCount.takeIf { it > 0 }?.let { strings.plural(R.plurals.msg_zcci_compressed_skipped, it, it) },
+    ).joinToString(" ").ifEmpty { null }
 
     private fun scannedLabel(state: MimirUiState, scannedFiles: Int): String {
         val activity = when (state.selectedMode) {

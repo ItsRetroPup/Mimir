@@ -375,6 +375,18 @@
         <item quantity="many">Pominięto %1$d plików .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
         <item quantity="other">Pominięto %1$d plików .cdi Dreamcast. CHDMan nie umie konwertować obrazów DiscJuggler, ale Flycast i Redream uruchamiają je bez zmian.</item>
     </plurals>
+    <plurals name="msg_zcci_encrypted_skipped">
+        <item quantity="one">Pominięto %1$d zaszyfrowany ROM 3DS. Azahar kompresuje tylko odszyfrowane ROM-y, więc najpierw go odszyfruj.</item>
+        <item quantity="few">Pominięto %1$d zaszyfrowane ROM-y 3DS. Azahar kompresuje tylko odszyfrowane ROM-y, więc najpierw je odszyfruj.</item>
+        <item quantity="many">Pominięto %1$d zaszyfrowanych ROM-ów 3DS. Azahar kompresuje tylko odszyfrowane ROM-y, więc najpierw je odszyfruj.</item>
+        <item quantity="other">Pominięto %1$d zaszyfrowanych ROM-ów 3DS. Azahar kompresuje tylko odszyfrowane ROM-y, więc najpierw je odszyfruj.</item>
+    </plurals>
+    <plurals name="msg_zcci_compressed_skipped">
+        <item quantity="one">Pominięto %1$d ROM 3DS, który jest już skompresowany.</item>
+        <item quantity="few">Pominięto %1$d ROM-y 3DS, które są już skompresowane.</item>
+        <item quantity="many">Pominięto %1$d ROM-ów 3DS, które są już skompresowane.</item>
+        <item quantity="other">Pominięto %1$d ROM-ów 3DS, które są już skompresowane.</item>
+    </plurals>
     <string name="action_choose_patch">Wybierz łatkę</string>
     <string name="action_choose_rom">Wybierz ROM</string>
     <string name="action_patch_rom">Załataj ROM</string>
