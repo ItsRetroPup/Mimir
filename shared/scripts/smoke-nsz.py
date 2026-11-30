@@ -73,6 +73,8 @@ if __name__ == '__main__':
             finally:
                 container.close()
             print(f'  ok: {label}')
+            run_worker(compressed, compressed, keys, 'verify', driver)
+            print(f'  ok: {label} verifies read-only')
     print('NSP → NSZ → NSP worker smoke passed with synthetic data and dummy keys.')
 
 

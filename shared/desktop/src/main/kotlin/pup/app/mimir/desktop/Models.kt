@@ -15,10 +15,11 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     Nsz("NSP → NSZ", "Compress Switch packages with block compression.", "nsz"),
     Nsp("NSZ → NSP", "Decompress Switch packages for NSP compatibility.", "nsp"),
     Xiso("Xbox XISO", "Remove Redump padding while preserving the game partition.", "iso"),
+    Verify("Verify", "Check Switch packages are complete and uncorrupted. Nothing is written."),
     Patch("ROM Patcher", "Apply an IPS, UPS or BPS patch to a plain or zipped ROM.");
 
     /** The two Switch tools share one sidebar entry ("Switch Tools") and show as tabs. */
-    val inSwitchTools: Boolean get() = this == Nsz || this == Nsp
+    val inSwitchTools: Boolean get() = this == Nsz || this == Nsp || this == Verify
 
     val converter: ConverterTool? get() = when (this) {
         Chd -> ConverterTool.Chd; Rvz -> ConverterTool.DolphinRvz; Zcci -> ConverterTool.AzaharZcci

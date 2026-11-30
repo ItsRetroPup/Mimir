@@ -54,7 +54,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (tool == DesktopTool.Patch) PathField("Patch file", patch, !scanning, { patch = it; invalidate() }) {
             choosePath(false, arrayOf("ips", "ups", "bps"))?.let { patch = it; invalidate() }
         }
-        if (tool != DesktopTool.Organizer) PathField("Output folder · blank keeps outputs beside originals; Xbox uses an XISO subfolder", output, !scanning, { output = it; invalidate() }) {
+        if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify) PathField("Output folder · blank keeps outputs beside originals; Xbox uses an XISO subfolder", output, !scanning, { output = it; invalidate() }) {
             choosePath(true)?.let { output = it; invalidate() }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -71,7 +71,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 if (nsz.mode == "block") Choice("Block", nsz.blockExponent, listOf(16, 18, 20, 22, 24), { size(1L shl it) }, !scanning) { nsz = nsz.copy(blockExponent = it); invalidate() }
                 Choice("Threads", nsz.threads, listOf(0, 1, 2, 4, 8), { if (it == 0) "Auto" else "$it" }, !scanning) { nsz = nsz.copy(threads = it); invalidate() }
             }
-            if (tool in setOf(DesktopTool.Nsz, DesktopTool.Nsp)) {
+            if (tool.inSwitchTools) {
                 OutlinedButton(onClick = { choosePath(false)?.let { path -> scope.launch {
                     runCatching { withContext(Dispatchers.IO) { storage.importKeys(Path.of(path)) } }.onSuccess { notify("Keys imported into private storage") }.onFailure { notify(it.message.orEmpty()) }
                 } } }) { Icon(Icons.Outlined.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import prod.keys") }
@@ -98,7 +98,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             Checkbox(nsz.fixPadding, { nsz = nsz.copy(fixPadding = it); invalidate() }, enabled = !scanning)
             Text("Fix padding (nxdumptool / no-intro standard)", style = MaterialTheme.typography.bodyMedium)
         }
-        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch)) {
+        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = delete, enabled = !scanning, onCheckedChange = { delete = it; invalidate() })
                 Text("Delete originals after verification", style = MaterialTheme.typography.bodyMedium)
@@ -129,7 +129,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 OutlinedTextField(query, { query = it }, label = { Text("Filter files") }, singleLine = true, modifier = Modifier.width(200.dp))
                 TextButton(onClick = { descending = !descending }) { Text(if (descending) "Name ↓" else "Name ↑") }
             }
-            if (tool != DesktopTool.Organizer && result.items.isNotEmpty()) Text(
+            if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify && result.items.isNotEmpty()) Text(
                 "Allow at least ${size(result.items.filter { it.id in selected }.maxOfOrNull { it.workspaceBytes } ?: 0)} free for one job${if (tool == DesktopTool.Nsp) "; NSZ expansion is checked again before decompression" else ", including verification"}.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (result.notices.isNotEmpty()) Text(result.notices.take(4).joinToString("\n") + if (result.notices.size > 4) "\n${result.notices.size - 4} more skipped files" else "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -151,7 +151,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(item.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("→ ${item.target}", style = MaterialTheme.typography.bodySmall)
+                                if (item.tool != DesktopTool.Verify) Text("→ ${item.target}", style = MaterialTheme.typography.bodySmall)
                                 if (item.actions.isNotEmpty()) item.actions.forEach { action -> Text("${when (action.kind) { "mkdir" -> "Create folder"; "move" -> "Move file"; else -> "Create playlist" }}: ${action.source.takeIf { it.isNotBlank() }?.plus(" → ").orEmpty()}${action.target}", style = MaterialTheme.typography.bodySmall) }
                                 if (item.targetStamp != null) Text("Existing output — overwrite confirmation required", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 item.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -171,7 +171,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
     if (confirm) {
         val items = preview!!.items.filter { it.id in selected }.map { it.copy(overwrite = overwrite && it.targetStamp != null) }
         AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Run ${items.size} ${tool.title} jobs?") },
-            text = { Text("${items.count { it.overwrite }} existing outputs will be replaced. ${items.count { it.deleteSource }} jobs will delete originals after verification.\n\n${if (tool == DesktopTool.Organizer) "Files will be moved and playlists written exactly as previewed." else "Outputs will be verified before they are published."}") },
+            text = { Text(if (tool == DesktopTool.Verify) "Packages are only read to check them. Nothing is written, moved or deleted." else "${items.count { it.overwrite }} existing outputs will be replaced. ${items.count { it.deleteSource }} jobs will delete originals after verification.\n\n${if (tool == DesktopTool.Organizer) "Files will be moved and playlists written exactly as previewed." else "Outputs will be verified before they are published."}") },
             confirmButton = { Button(onClick = { enqueue(items); confirm = false; preview = null; selected = emptySet() }) { Text("Confirm & queue") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Back to preview") } })
     }

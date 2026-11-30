@@ -32,7 +32,7 @@ import javax.swing.filechooser.FileNameExtensionFilter
 /** Tabs at the top of the Switch Tools page. Each tab is one of the underlying jobs. */
 @Composable
 internal fun SwitchToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) {
-    val tabs = listOf(DesktopTool.Nsz to "Compress (NSP → NSZ)", DesktopTool.Nsp to "Decompress (NSZ → NSP)")
+    val tabs = listOf(DesktopTool.Nsz to "Compress (NSP → NSZ)", DesktopTool.Nsp to "Decompress (NSZ → NSP)", DesktopTool.Verify to "Verify")
     TabRow(selectedTabIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0), containerColor = Color.Transparent) {
         tabs.forEach { (tool, label) -> Tab(selected = tool == selected, onClick = { select(tool) }, text = { Text(label, maxLines = 1) }) }
     }

@@ -78,6 +78,7 @@ class LibraryScanner {
                 ?: ChdPlanner.extensionsWithOneSystem[ext] ?: options.chdSystem else null
             val eligible = when (options.tool) {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
+                DesktopTool.Verify -> ext in setOf("nsp", "nsz") // read-only, so any folder depth is fine
                 DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
                 else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
             }
@@ -92,10 +93,11 @@ class LibraryScanner {
                     require(state == ThreeDsRomState.Decrypted) { "${path.fileName}: $state. A decrypted 3DS cartridge image is required." }
                 }
                 val extension = if (options.tool == DesktopTool.Archive) options.format.extension else options.tool.extension
-                val target = if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
+                val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
+                    else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
                     else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
-                require(target != path) { "Choose a separate output folder for Xbox XISO; source replacement is not enabled." }
+                require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for Xbox XISO; source replacement is not enabled." }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
                 val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
@@ -105,7 +107,7 @@ class LibraryScanner {
                 items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
                     format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
-                    deleteSource = options.deleteSource && !shared, targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null,
+                    deleteSource = options.deleteSource && !shared, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
                     warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }

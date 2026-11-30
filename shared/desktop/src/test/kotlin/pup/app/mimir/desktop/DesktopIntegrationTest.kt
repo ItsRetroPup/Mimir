@@ -73,7 +73,7 @@ class DesktopIntegrationTest {
     }
     @Test fun everyConverterToolHasARunner() {
         // The organiser is handled separately; every other tool must be registered in ToolRunners.
-        DesktopTool.entries.filter { it != DesktopTool.Organizer }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+        DesktopTool.entries.filter { it != DesktopTool.Organizer && it != DesktopTool.Verify }.forEach { assertNotNull(ToolRunners.forTool(it)) }
     }
     @Test fun switchCompressionOptionsTravelWithTheJob() {
         val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))
@@ -81,6 +81,13 @@ class DesktopIntegrationTest {
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Nsz, root, nsz = options)).items.single()
         assertEquals(options, item.nsz)
         assertEquals(NszOptions(), LibraryScanner().scan(ScanOptions(DesktopTool.Nsz, root)).items.single().nsz)
+    }
+    @Test fun verifyJobsReadOnlyAndFindSwitchPackagesAtAnyDepth() {
+        val root = dir(); Files.createDirectories(root.resolve("a/b"))
+        Files.write(root.resolve("a/b/Game.nsz"), ByteArray(64)); Files.write(root.resolve("Other.nsp"), ByteArray(64)); Files.write(root.resolve("notes.txt"), ByteArray(8))
+        val items = LibraryScanner().scan(ScanOptions(DesktopTool.Verify, root)).items
+        assertEquals(setOf("Game.nsz", "Other.nsp"), items.map { it.title }.toSet())
+        items.forEach { assertEquals(it.source, it.target); assertNull(it.targetStamp); assertFalse(it.deleteSource) }
     }
     @Test fun cancellationKeepsSourceAndCleansWorkspace() {
         val root = dir(); val source = rom(root)

@@ -13,6 +13,7 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
     fun execute(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit): Long {
         SafeFiles.recheck(item.stamps); token.check()
         if (item.tool == DesktopTool.Organizer) { organise(item, token); return 0 }
+        if (item.tool == DesktopTool.Verify) { verifySwitch(item, token, progress); return 0 }
         runtime.validate(item.tool, token)
         val source = SafeFiles.checked(Path.of(item.source)); val target = SafeFiles.checked(Path.of(item.target))
         require(source != target) { "Output must differ from the source. Choose another output folder." }
@@ -43,6 +44,19 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
             // Delete only this job's private workspace, never library folders.
             if (Files.exists(workspace)) Files.walk(workspace).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
         }
+    }
+    /** Read-only check of an NSP/NSZ: nothing is written, moved or deleted. */
+    private fun verifySwitch(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit) {
+        runtime.validate(item.tool, token)
+        require(Files.isRegularFile(state.keys)) { "Import prod.keys before verifying Switch packages." }
+        val source = SafeFiles.checked(Path.of(item.source))
+        progress(null, "Verifying")
+        val request = buildJsonObject {
+            put("protocol", 1); put("direction", "verify"); put("source", source.toString()); put("keys", state.keys.toString())
+        }.toString()
+        runNszWorker(runtime, processes, request, source.parent, token, progress)
+        SafeFiles.recheck(item.stamps) // the file must not have changed while it was being checked
+        progress(1f, "Complete")
     }
     private fun organise(item: WorkItem, token: StopToken) {
         val journal = state.directory.resolve("organiser-${item.id}.json")

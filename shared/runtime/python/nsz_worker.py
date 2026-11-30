@@ -4,6 +4,7 @@ import json
 import multiprocessing
 import os
 import signal
+import tempfile
 import shutil
 from pathlib import Path
 import sys
@@ -76,7 +77,34 @@ def compression_options(request):
     }
 
 
+def verify_only(request):
+    """Read-only integrity check of one NSP/NSZ. Nothing is written next to the source."""
+    source, keys = Path(request["source"]), Path(request["keys"])
+    if not keys.is_file() or not keys.stat().st_size:
+        raise WorkerError("Import prod.keys before verifying Switch packages.")
+    if not source.is_file():
+        raise WorkerError("Source is missing.")
+    if source.suffix.lower() not in (".nsp", ".nsz"):
+        raise WorkerError("Only NSP and NSZ packages can be verified.")
+    with tempfile.TemporaryDirectory(prefix=".mimir-verify-") as staging:
+        target = source
+        if source.suffix != source.suffix.lower():
+            # NSZ dispatches on a lowercase extension; verify through a link, leaving the file untouched.
+            target = Path(staging) / (source.stem + source.suffix.lower())
+            try:
+                os.symlink(source, target)
+            except OSError:
+                raise WorkerError("Rename the file to a lowercase extension (.nsp or .nsz) to verify it.")
+        from nsz.nut import Keys
+        if not Keys.load(str(keys)):
+            raise WorkerError("Unable to load the imported keys.")
+        from nsz.Decompressor import verify
+        verify(target, False, True, True, None, [Status(), 0], None)
+
+
 def convert(request):
+    if request.get("direction") == "verify":
+        return verify_only(request)
     source, output = Path(request["source"]), Path(request["output"])
     keys = Path(request["keys"])
     if not keys.is_file() or not keys.stat().st_size:

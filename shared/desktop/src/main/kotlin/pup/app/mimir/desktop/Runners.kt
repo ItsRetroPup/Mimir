@@ -83,7 +83,12 @@ private fun runSwitch(ctx: JobContext) = with(ctx) {
             put("threads", item.nsz.threads); put("longDistance", item.nsz.longDistance); put("fixPadding", item.nsz.fixPadding)
         }
     }.toString()
-    val result = processes.run(listOf(runtime.python().toString(), "-I", "-B", runtime.root.resolve("worker/nsz_worker.py").toString()), workspace, token, progress,
+    runNszWorker(runtime, processes, request, workspace, token, progress)
+}
+
+/** Run the bundled Python worker for one request and require it to report "verified". */
+internal fun runNszWorker(runtime: RuntimeBundle, processes: ProcessRunner, request: String, directory: Path, token: StopToken, progress: (Float?, String) -> Unit) {
+    val result = processes.run(listOf(runtime.python().toString(), "-I", "-B", runtime.root.resolve("worker/nsz_worker.py").toString()), directory, token, progress,
         mapOf("PYTHONNOUSERSITE" to "1"), request)
     require(result.lineSequence().any { line -> runCatching { Json.parseToJsonElement(line).jsonObject["verified"]?.jsonPrimitive?.boolean == true }.getOrDefault(false) }) { "Switch converter did not confirm verification." }
 }
