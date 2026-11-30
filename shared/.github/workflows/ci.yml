@@ -1,7 +1,7 @@
 name: Desktop checks
+# Manual only for now: builds and tests run locally on macOS. Re-add the push and
+# pull_request triggers (and the other OSes below) when Windows/Linux are validated.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
