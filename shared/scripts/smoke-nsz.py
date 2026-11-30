@@ -16,8 +16,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_worker(source, output, keys, direction, driver):
+def run_worker(source, output, keys, direction, driver, options=None):
     request = dict(protocol=1, source=str(source), output=str(output), keys=str(keys), direction=direction)
+    if options:
+        request['options'] = options
     result = subprocess.run([sys.executable, '-I', '-B', str(driver)],
                             input=json.dumps(request) + '\n', text=True, capture_output=True, timeout=90)
     events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
@@ -54,18 +56,23 @@ if __name__ == '__main__':
     multiprocessing.freeze_support()
     worker.main()
 """ % str(args.worker.resolve()))
-        compressed = root / 'compressed.nsz'; restored = root / 'restored.nsp' 
-        run_worker(source, compressed, keys, 'compress', driver)
-        run_worker(compressed, restored, keys, 'decompress', driver)
-        # Compare embedded fixture content; PFS0 padding may be rewritten by upstream NSZ.
         from nsz.Fs import Nsp
-        container = Nsp.Nsp(); container.open(str(restored), 'rb')
-        try:
-            entries = list(container)
-            assert len(entries) == 1 and entries[0]._path == 'fixture.txt'
-            assert entries[0].read() == payload
-        finally:
-            container.close()
+        # The default settings, then the adjustable ones: solid mode, and small blocks with fixed padding.
+        for label, options in (('default', None),
+                               ('solid', dict(mode='solid', level=10, threads=2)),
+                               ('small blocks + fix padding', dict(mode='block', level=3, blockExponent=16, fixPadding=True))):
+            compressed = root / f'compressed-{abs(hash(label))}.nsz'; restored = root / f'restored-{abs(hash(label))}.nsp'
+            run_worker(source, compressed, keys, 'compress', driver, options)
+            run_worker(compressed, restored, keys, 'decompress', driver)
+            # Compare embedded fixture content; PFS0 padding may be rewritten by upstream NSZ.
+            container = Nsp.Nsp(); container.open(str(restored), 'rb')
+            try:
+                entries = list(container)
+                assert len(entries) == 1 and entries[0]._path == 'fixture.txt', label
+                assert entries[0].read() == payload, label
+            finally:
+                container.close()
+            print(f'  ok: {label}')
     print('NSP → NSZ → NSP worker smoke passed with synthetic data and dummy keys.')
 
 

@@ -14,6 +14,21 @@ spec = importlib.util.spec_from_file_location('nsz_worker', ROOT / 'runtime/pyth
 worker = importlib.util.module_from_spec(spec); spec.loader.exec_module(worker)
 
 
+class CompressionOptionsTest(unittest.TestCase):
+    def test_defaults_match_previous_fixed_settings(self):
+        options = worker.compression_options({})
+        self.assertEqual(('block', 18, 20, False, False), (options['mode'], options['level'], options['block_exponent'], options['long_distance'], options['fix_padding']))
+
+    def test_out_of_range_values_fall_back_to_safe_defaults(self):
+        options = worker.compression_options({'options': {'level': 99, 'mode': 'weird', 'blockExponent': 3, 'threads': -4, 'longDistance': 'yes'}})
+        self.assertEqual(('block', 18, 20, False), (options['mode'], options['level'], options['block_exponent'], options['long_distance']))
+        self.assertGreaterEqual(options['threads'], 1)
+
+    def test_valid_values_pass_through(self):
+        options = worker.compression_options({'options': {'level': 10, 'mode': 'solid', 'blockExponent': 24, 'threads': 3, 'longDistance': True, 'fixPadding': True}})
+        self.assertEqual(('solid', 10, 24, 3, True, True), (options['mode'], options['level'], options['block_exponent'], options['threads'], options['long_distance'], options['fix_padding']))
+
+
 class WorkerProtocolTest(unittest.TestCase):
     def test_rejects_unknown_protocol_before_loading_keys(self):
         with patch.object(sys, 'stdin', io.StringIO('{"protocol": 99}\n')):

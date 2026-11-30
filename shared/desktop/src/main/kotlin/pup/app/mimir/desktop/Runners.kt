@@ -78,6 +78,10 @@ private fun runSwitch(ctx: JobContext) = with(ctx) {
     val request = buildJsonObject {
         put("protocol", 1); put("direction", if (item.tool == DesktopTool.Nsz) "compress" else "decompress")
         put("source", source.toString()); put("output", temp.toString()); put("keys", keys.toString())
+        if (item.tool == DesktopTool.Nsz) putJsonObject("options") {
+            put("mode", item.nsz.mode); put("level", item.nsz.level); put("blockExponent", item.nsz.blockExponent)
+            put("threads", item.nsz.threads); put("longDistance", item.nsz.longDistance); put("fixPadding", item.nsz.fixPadding)
+        }
     }.toString()
     val result = processes.run(listOf(runtime.python().toString(), "-I", "-B", runtime.root.resolve("worker/nsz_worker.py").toString()), workspace, token, progress,
         mapOf("PYTHONNOUSERSITE" to "1"), request)

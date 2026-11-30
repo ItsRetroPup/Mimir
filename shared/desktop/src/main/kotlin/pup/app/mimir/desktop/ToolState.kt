@@ -41,6 +41,7 @@ internal class ToolState {
     var preset by mutableStateOf(FrontendPreset.Other)
     var system by mutableStateOf(ChdSystem.PlayStation1)
     var disc by mutableStateOf(ChdDiscType.Dvd)
+    var nsz by mutableStateOf(NszOptions())
     var delete by mutableStateOf(false)
     var overwrite by mutableStateOf(false)
     var preview by mutableStateOf<Preview?>(null)

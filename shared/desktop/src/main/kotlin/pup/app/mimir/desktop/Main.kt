@@ -105,8 +105,11 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DesktopTool.entries.forEach { entry ->
-                        NavigationDrawerItem(label = { Text(entry.title, maxLines = 1) }, selected = page == "tool" && tool == entry,
-                            onClick = { tool = entry; page = "tool" }, icon = { Icon(entry.icon(), null, tint = if (dark) entry.accent() else colors.primary) },
+                        if (entry == DesktopTool.Nsp) return@forEach // shown as a tab inside Switch Tools
+                        val isSwitch = entry == DesktopTool.Nsz
+                        NavigationDrawerItem(label = { Text(if (isSwitch) "Switch Tools" else entry.title, maxLines = 1) },
+                            selected = page == "tool" && (if (isSwitch) tool.inSwitchTools else tool == entry),
+                            onClick = { if (!(isSwitch && tool.inSwitchTools)) tool = entry; page = "tool" }, icon = { Icon(entry.icon(), null, tint = if (dark) entry.accent() else colors.primary) },
                             shape = RoundedCornerShape(8.dp), modifier = Modifier.height(46.dp))
                     }
                     }
@@ -129,9 +132,12 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
-                        else -> key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, runtime, storage, dropped, consumeDrop, { items ->
+                        else -> Column(Modifier.fillMaxSize()) {
+                          if (tool.inSwitchTools) SwitchToolsTabs(tool) { tool = it }
+                          Box(Modifier.weight(1f)) { key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
-                        }, ::notify) }
+                        }, ::notify) } }
+                        }
                     }
                 }
             }

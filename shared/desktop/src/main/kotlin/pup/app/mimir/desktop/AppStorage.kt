@@ -67,16 +67,27 @@ class AppStorage(val directory: Path = defaultDirectory()) {
     fun recoveryJournals(): List<Path> = Files.list(directory).use { it.filter { p -> p.fileName.toString().startsWith("organiser-") }.toList() }
     fun loadPreferences(): Preferences = runCatching { json.decodeFromString<Preferences>(Files.readString(directory.resolve("preferences.json"))) }.getOrDefault(Preferences())
     fun savePreferences(prefs: Preferences) = write(directory.resolve("preferences.json"), json.encodeToString(prefs))
-    fun importKeys(source: Path) {
-        require(Files.size(source) in 1..1024 * 1024) { "Choose a non-empty prod.keys file smaller than 1 MiB." }
-        val text = Files.readString(SafeFiles.checked(source))
+    val titleKeys: Path get() = directory.resolve("keys/titlekeys.txt")
+    fun importKeys(source: Path) = importPrivate(source, keys) { text ->
         require(text.lineSequence().any { Regex("""^\s*[a-zA-Z0-9_]+\s*=\s*[a-fA-F0-9]+\s*$""").matches(it) }) { "This does not look like a prod.keys file." }
-        SafeFiles.privateDirectory(directory.resolve("keys"))
-        val temp = Files.createTempFile(keys.parent, ".keys-", ".tmp")
+    }
+    /** Title keys are one `rightsId|titleKey|name` line each, with 32 hex characters for both keys. */
+    fun importTitleKeys(source: Path) = importPrivate(source, titleKeys) { text ->
+        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+        val entry = Regex("""^[a-fA-F0-9]{32}\|[a-fA-F0-9]{32}(\|[^|\r\n]*)?$""")
+        require(lines.isNotEmpty() && lines.all { entry.matches(it) }) { "This does not look like a titlekeys.txt file. Each line must be rightsId|titleKey|name with 32 hex characters for both keys." }
+    }
+    /** Same safety checks for every key file: size limit, validated contents, private folder and owner-only permissions. */
+    private fun importPrivate(source: Path, destination: Path, validate: (String) -> Unit) {
+        require(Files.size(source) in 1..1024 * 1024) { "Choose a non-empty file smaller than 1 MiB." }
+        val text = Files.readString(SafeFiles.checked(source))
+        validate(text)
+        SafeFiles.privateDirectory(destination.parent)
+        val temp = Files.createTempFile(destination.parent, ".keys-", ".tmp")
         try {
             Files.writeString(temp, text)
             runCatching { Files.setPosixFilePermissions(temp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
-            Files.move(temp, keys, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(temp, destination, StandardCopyOption.REPLACE_EXISTING)
         } finally { Files.deleteIfExists(temp) }
     }
 }

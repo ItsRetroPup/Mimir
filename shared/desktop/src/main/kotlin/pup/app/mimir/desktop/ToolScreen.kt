@@ -37,6 +37,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
     var input by state::input; var output by state::output; var patch by state::patch
     var format by state::format; var preset by state::preset
     var system by state::system; var disc by state::disc
+    var nsz by state::nsz
     var delete by state::delete; var overwrite by state::overwrite
     var preview by state::preview; var selected by state::selected
     var scanning by state::scanning; var token by state::token
@@ -64,22 +65,38 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 Choice("PS2 mode", disc, ChdDiscType.entries, { it.displayName }, !scanning) { disc = it; invalidate() }
                 Choice("CPU", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { savePrefs(prefs.copy(cpuThreads = it)) }
             }
+            if (tool == DesktopTool.Nsz) {
+                Choice("Mode", nsz.mode, listOf("block", "solid"), { if (it == "block") "Block (random access)" else "Solid (smaller)" }, !scanning) { nsz = nsz.copy(mode = it); invalidate() }
+                Choice("Level", nsz.level, listOf(3, 10, 18, 22), { when (it) { 3 -> "3 · fast"; 10 -> "10 · balanced"; 18 -> "18 · default"; else -> "22 · maximum" } }, !scanning) { nsz = nsz.copy(level = it); invalidate() }
+                if (nsz.mode == "block") Choice("Block", nsz.blockExponent, listOf(16, 18, 20, 22, 24), { size(1L shl it) }, !scanning) { nsz = nsz.copy(blockExponent = it); invalidate() }
+                Choice("Threads", nsz.threads, listOf(0, 1, 2, 4, 8), { if (it == 0) "Auto" else "$it" }, !scanning) { nsz = nsz.copy(threads = it); invalidate() }
+            }
             if (tool in setOf(DesktopTool.Nsz, DesktopTool.Nsp)) {
                 OutlinedButton(onClick = { choosePath(false)?.let { path -> scope.launch {
                     runCatching { withContext(Dispatchers.IO) { storage.importKeys(Path.of(path)) } }.onSuccess { notify("Keys imported into private storage") }.onFailure { notify(it.message.orEmpty()) }
                 } } }) { Icon(Icons.Outlined.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import prod.keys") }
+                OutlinedButton(onClick = { choosePath(false)?.let { path -> scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { storage.importTitleKeys(Path.of(path)) } }.onSuccess { notify("Title keys imported into private storage") }.onFailure { notify(it.message.orEmpty()) }
+                } } }) { Icon(Icons.Outlined.VpnKey, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import titlekeys.txt (optional)") }
             }
             Spacer(Modifier.weight(1f))
             if (scanning) OutlinedButton(onClick = { token?.cancelled = true }) { Text("Stop scan") }
             if (!scanning) Button(enabled = input.isNotBlank() && !scanning && (tool != DesktopTool.Patch || patch.isNotBlank()), onClick = {
                 scanning = true; val stop = StopToken(); token = stop
                 scope.launch {
-                    runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }), stop) } }
+                    runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz), stop) } }
                         .onSuccess { preview = it; selected = it.items.filter { item -> item.targetStamp == null }.map { item -> item.id }.toSet() }
                         .onFailure { notify(it.message.orEmpty()) }
                     scanning = false
                 }
             }) { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (scanning) "Scanning…" else "Scan & preview") }
+        }
+        if (tool == DesktopTool.Nsz) Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(nsz.longDistance, { nsz = nsz.copy(longDistance = it); invalidate() }, enabled = !scanning)
+            Text("Long-distance matching (smaller, uses more memory)", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(24.dp))
+            Checkbox(nsz.fixPadding, { nsz = nsz.copy(fixPadding = it); invalidate() }, enabled = !scanning)
+            Text("Fix padding (nxdumptool / no-intro standard)", style = MaterialTheme.typography.bodyMedium)
         }
         if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

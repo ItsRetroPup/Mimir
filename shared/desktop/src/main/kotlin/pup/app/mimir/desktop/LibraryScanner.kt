@@ -104,7 +104,7 @@ class LibraryScanner {
                     descriptorCache.any { (descriptor, result) -> descriptor.parent == path.parent && result.isFailure }
                 items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
-                    format = extension, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
+                    format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
                     deleteSource = options.deleteSource && !shared, targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null,
                     warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }

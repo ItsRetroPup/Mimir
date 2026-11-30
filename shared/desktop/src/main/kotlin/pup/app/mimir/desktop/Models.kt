@@ -17,12 +17,26 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     Xiso("Xbox XISO", "Remove Redump padding while preserving the game partition.", "iso"),
     Patch("ROM Patcher", "Apply an IPS, UPS or BPS patch to a plain or zipped ROM.");
 
+    /** The two Switch tools share one sidebar entry ("Switch Tools") and show as tabs. */
+    val inSwitchTools: Boolean get() = this == Nsz || this == Nsp
+
     val converter: ConverterTool? get() = when (this) {
         Chd -> ConverterTool.Chd; Rvz -> ConverterTool.DolphinRvz; Zcci -> ConverterTool.AzaharZcci
         Nsz -> ConverterTool.NspNsz; Nsp -> ConverterTool.NszNsp; Xiso -> ConverterTool.XboxXiso
         else -> null
     }
 }
+
+/** Settings for NSP → NSZ compression. The defaults match what Mimir used before these were adjustable. */
+@Serializable
+data class NszOptions(
+    val mode: String = "block",          // "block" (random access, Eden/Ryujinx friendly) or "solid" (smaller)
+    val level: Int = 18,                 // zstd level 1-22
+    val blockExponent: Int = 20,         // block size = 2^n bytes (block mode only); 20 = 1 MiB
+    val threads: Int = 0,                // 0 = automatic
+    val longDistance: Boolean = false,   // zstd long-distance matching: smaller, more memory
+    val fixPadding: Boolean = false,     // rewrite PFS0 padding to the nxdumptool/no-intro standard
+)
 
 @Serializable
 data class Stamp(val size: Long, val modified: Long, val key: String)
@@ -41,6 +55,7 @@ data class WorkItem(
     val patch: String? = null,
     val format: String = "zip",
     val discMode: String = "createcd",
+    val nsz: NszOptions = NszOptions(),
     val deleteSource: Boolean = false,
     val overwrite: Boolean = false,
     val targetStamp: Stamp? = null,
@@ -77,6 +92,7 @@ data class ScanOptions(
     val ps2Mode: ChdDiscType = ChdDiscType.Dvd,
     val deleteSource: Boolean = false,
     val patch: Path? = null,
+    val nsz: NszOptions = NszOptions(),
 )
 class WorkStopped : RuntimeException("Stopped by user. Originals were kept.")
 class StopToken {

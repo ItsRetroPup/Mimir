@@ -16,6 +16,16 @@ class DesktopIntegrationTest {
     private fun rom(root: Path, name: String = "Pokémon (日本).gba"): Path = Files.write(root.resolve(name), ByteArray(8192) { (it % 251).toByte() })
     private fun engine(root: Path) = ExecutionEngine(RuntimeBundle(root.resolve("missing-runtime")), AppStorage(root.resolve("state")))
 
+    @Test fun titleKeysAreValidatedAndStoredPrivately() {
+        val root = dir(); val storage = AppStorage(root.resolve("state"))
+        val good = Files.writeString(root.resolve("titlekeys.txt"), "# comment\n${"a".repeat(32)}|${"b".repeat(32)}|Some Game\n")
+        storage.importTitleKeys(good)
+        assertEquals(Files.readString(good), Files.readString(storage.titleKeys))
+        val bad = Files.writeString(root.resolve("bad.txt"), "${"a".repeat(32)}|short|Game\n")
+        assertThrows(IllegalArgumentException::class.java) { storage.importTitleKeys(bad) }
+        assertThrows(IllegalArgumentException::class.java) { storage.importTitleKeys(Files.write(root.resolve("empty.txt"), ByteArray(0))) }
+        assertEquals(Files.readString(good), Files.readString(storage.titleKeys))
+    }
     @Test fun zipRoundTripKeepsOriginal() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
@@ -64,6 +74,13 @@ class DesktopIntegrationTest {
     @Test fun everyConverterToolHasARunner() {
         // The organiser is handled separately; every other tool must be registered in ToolRunners.
         DesktopTool.entries.filter { it != DesktopTool.Organizer }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+    }
+    @Test fun switchCompressionOptionsTravelWithTheJob() {
+        val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))
+        val options = NszOptions(mode = "solid", level = 10, blockExponent = 22, threads = 2, longDistance = true, fixPadding = true)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Nsz, root, nsz = options)).items.single()
+        assertEquals(options, item.nsz)
+        assertEquals(NszOptions(), LibraryScanner().scan(ScanOptions(DesktopTool.Nsz, root)).items.single().nsz)
     }
     @Test fun cancellationKeepsSourceAndCleansWorkspace() {
         val root = dir(); val source = rom(root)

@@ -59,6 +59,23 @@ def decompressed_size(source):
         container.close()
 
 
+def compression_options(request):
+    """Validated compression settings. Anything missing or out of range falls back to safe values."""
+    raw = request.get("options") or {}
+    def bounded(name, default, low, high):
+        value = raw.get(name, default)
+        return value if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high else default
+    mode = raw.get("mode", "block")
+    return {
+        "mode": mode if mode in ("block", "solid") else "block",
+        "level": bounded("level", 18, 1, 22),
+        "block_exponent": bounded("blockExponent", 20, 14, 32),
+        "threads": bounded("threads", 0, 0, 64) or max(1, min(os.cpu_count() or 1, 8)),
+        "long_distance": raw.get("longDistance") is True,
+        "fix_padding": raw.get("fixPadding") is True,
+    }
+
+
 def convert(request):
     source, output = Path(request["source"]), Path(request["output"])
     keys = Path(request["keys"])
@@ -85,13 +102,19 @@ def convert(request):
     from nsz.Decompressor import decompress, verify
     status = Status()
     if request["direction"] == "compress":
-        from nsz.BlockCompressor import blockCompress
-        blockCompress(source, 18, False, False, False, 20, output.parent,
-                      max(1, min(os.cpu_count() or 1, 8)), status, 0)
+        options = compression_options(request)
+        if options["mode"] == "solid":
+            from nsz.SolidCompressor import solidCompress
+            solidCompress(source, options["level"], False, options["fix_padding"], options["long_distance"],
+                          output.parent, options["threads"], status, 0, None)
+        else:
+            from nsz.BlockCompressor import blockCompress
+            blockCompress(source, options["level"], False, options["fix_padding"], options["long_distance"],
+                          options["block_exponent"], output.parent, options["threads"], status, 0)
         generated = output.parent / (source.stem + ".nsz")
         if not generated.is_file():
             raise WorkerError("NSZ did not produce an output package.")
-        verify(generated, False, True, False, None, [status, 0], None)
+        verify(generated, options["fix_padding"], True, False, None, [status, 0], None)
     elif request["direction"] == "decompress":
         required = decompressed_size(source) + 64 * 1024 * 1024
         if shutil.disk_usage(output.parent).free < required:
