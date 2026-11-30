@@ -26,7 +26,7 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
         val temp = workspace.resolve(target.fileName)
         try {
             progress(null, "Converting")
-            ToolRunners.forTool(item.tool).run(JobContext(item, source, temp, workspace, token, runtime, state.keys, processes, progress))
+            ToolRunners.forTool(item.tool).run(JobContext(item, source, temp, workspace, token, runtime, state.keys, processes, progress, CpuLimit.from(state.loadPreferences())))
             require(Files.isRegularFile(temp) && Files.size(temp) > 0) { "Converter did not create a valid output file." }
             token.check(); SafeFiles.recheck(item.stamps)
             val bytes = Files.size(temp)

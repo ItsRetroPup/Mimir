@@ -37,6 +37,10 @@ internal fun SettingsScreen(storage: AppStorage, runtime: RuntimeBundle, prefs: 
         Choice("Appearance", prefs.theme, listOf("system", "light", "dark"), { it.replaceFirstChar(Char::uppercase) }, true) { save(prefs.copy(theme = it)) }
         Row(verticalAlignment = Alignment.CenterVertically) { Switch(prefs.checkUpdates, { save(prefs.copy(checkUpdates = it)) }); Spacer(Modifier.width(12.dp)); Text("Check GitHub for updates at launch") }
         OutlinedButton(onClick = { scope.launch { runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", "") } }.onSuccess { update -> if (update != null) openUrl(update.url) else notify("No newer release is available") }.onFailure { notify(it.message.orEmpty()) } } }) { Text("Check for updates") }
+        HorizontalDivider(); Text("Performance", style = MaterialTheme.typography.titleLarge)
+        Text("Limit how hard CHDMan works your computer, so you can keep using it while a job runs. Applies to the next job.", style = MaterialTheme.typography.bodySmall)
+        Choice("CHDMan CPU use", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { save(prefs.copy(cpuThreads = it)) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Switch(prefs.lowPriority, { save(prefs.copy(lowPriority = it)) }); Spacer(Modifier.width(12.dp)); Text("Run CHDMan at low priority (macOS and Linux)") }
         HorizontalDivider(); Text("Converter backends", style = MaterialTheme.typography.titleLarge)
         DesktopTool.entries.filter { runtime.required(it).isNotEmpty() }.forEach { tool ->
             Text("${tool.title}: ${runtime.availability(tool) ?: "Installed · integrity checked before use"}", style = MaterialTheme.typography.bodyMedium)

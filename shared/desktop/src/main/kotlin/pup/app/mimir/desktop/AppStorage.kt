@@ -7,7 +7,8 @@ import pup.app.mimir.domain.UsageStats
 import java.nio.file.*
 
 @Serializable
-data class Preferences(val theme: String = "system", val skippedVersion: String = "", val checkUpdates: Boolean = true)
+data class Preferences(val theme: String = "system", val skippedVersion: String = "", val checkUpdates: Boolean = true,
+    /** 0 = let converters use every core. */ val cpuThreads: Int = 0, val lowPriority: Boolean = false)
 
 @Serializable
 data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)

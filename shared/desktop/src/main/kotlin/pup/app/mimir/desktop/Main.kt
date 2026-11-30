@@ -129,7 +129,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
-                        else -> key(tool) { ToolScreen(tool, toolStates.getValue(tool), runtime, storage, dropped, consumeDrop, { items ->
+                        else -> key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
                         }, ::notify) }
                     }
