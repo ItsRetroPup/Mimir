@@ -44,9 +44,13 @@ class WorkQueue(private val storage: AppStorage, private val engine: ExecutionEn
                     synchronized(this) { _jobs.value = _jobs.value.map { if (it.item.id == next.item.id) it.copy(progress = value, phase = phase) else it } }
                 }
                 mutex.withLock { update(next.item.id) { it.copy(status = JobStatus.Completed, phase = "Complete", progress = 1f, outputBytes = bytes, finishedAt = System.currentTimeMillis()) } }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Catch serious errors too (e.g. OutOfMemoryError). Otherwise this loop would die
+                // and the queue would silently stop running jobs until the app restarts.
+                if (e is CancellationException) throw e
+                val message = if (e is OutOfMemoryError) "Ran out of memory while processing this file. Originals were kept." else e.message.orEmpty()
                 mutex.withLock { update(next.item.id) { it.copy(status = if (e is WorkStopped) JobStatus.Cancelled else JobStatus.Failed,
-                    phase = if (e is WorkStopped) "Cancelled" else "Failed", progress = null, message = e.message.orEmpty(), finishedAt = System.currentTimeMillis()) } }
+                    phase = if (e is WorkStopped) "Cancelled" else "Failed", progress = null, message = message, finishedAt = System.currentTimeMillis()) } }
             } finally { activeToken = null }
         }
     }

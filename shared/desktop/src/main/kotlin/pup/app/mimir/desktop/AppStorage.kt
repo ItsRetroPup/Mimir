@@ -19,6 +19,9 @@ class AppStorage(val directory: Path = defaultDirectory()) {
             }
         }
     }
+    /** Set when the job history could not be read and was moved aside; the UI tells the user. */
+    @Volatile var corruptHistory: Path? = null
+        private set
     val keys: Path get() = directory.resolve("keys/prod.keys")
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     init { SafeFiles.privateDirectory(SafeFiles.checked(directory)) }
@@ -35,7 +38,14 @@ class AppStorage(val directory: Path = defaultDirectory()) {
         if (!Files.exists(file)) return emptyList()
         return try { json.decodeFromString<List<JobRecord>>(Files.readString(file)).map {
             if (it.status in setOf(JobStatus.Running, JobStatus.Queued)) it.copy(status = JobStatus.Interrupted, phase = "Review and scan again", progress = null) else it
-        } } catch (e: Exception) { throw IllegalStateException("Could not read job history at $file. Keep this file for recovery.", e) }
+        } } catch (e: Exception) {
+            // History is a convenience, never a reason to block startup: set the unreadable file
+            // aside for recovery and start with an empty list.
+            val backup = directory.resolve("jobs.json.corrupt-${System.currentTimeMillis()}")
+            runCatching { Files.move(file, backup) }
+            corruptHistory = backup
+            emptyList()
+        }
     }
     fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
     fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))

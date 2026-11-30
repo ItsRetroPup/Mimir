@@ -50,6 +50,17 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
         assertEquals("changed since preview", Files.readString(target))
     }
+    @Test fun corruptHistoryIsSetAsideInsteadOfCrashing() {
+        val root = dir(); val storage = AppStorage(root.resolve("state"))
+        Files.writeString(root.resolve("state/jobs.json"), "{ not valid json")
+        assertTrue(storage.loadJobs().isEmpty())
+        assertNotNull(storage.corruptHistory); assertTrue(Files.exists(storage.corruptHistory!!))
+        assertFalse(Files.exists(root.resolve("state/jobs.json")))
+    }
+    @Test fun symlinkedFoldersInsideTheLibraryStillRejected() {
+        val root = dir(); val real = Files.createDirectory(root.resolve("real")); Files.createSymbolicLink(root.resolve("link"), real)
+        assertThrows(IllegalArgumentException::class.java) { SafeFiles.checked(root.resolve("link/game.gba")) }
+    }
     @Test fun cancellationKeepsSourceAndCleansWorkspace() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root, deleteSource = true)).items.single()

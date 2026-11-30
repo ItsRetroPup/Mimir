@@ -103,6 +103,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         fun notify(text: String) { message = text }
         LaunchedEffect(message) { if (message.isNotBlank()) { snackbar.showSnackbar(message); message = "" } }
         LaunchedEffect(Unit) {
+            storage.corruptHistory?.let { notify("Job history could not be read, so it was set aside at $it and a fresh history was started.") }
             val journals = withContext(Dispatchers.IO) { storage.recoveryJournals() }
             if (journals.isNotEmpty()) notify("An interrupted organiser operation needs review. Recovery files: ${storage.directory}")
             if (prefs.checkUpdates) runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", prefs.skippedVersion) } }.onSuccess { update = it }

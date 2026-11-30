@@ -16,7 +16,10 @@ object SafeFiles {
             }
         }
         var part: Path? = p
-        while (part != null) {
+        // Top-level folders (/home, /var, C:\Users...) are skipped: some systems make them links
+        // (e.g. /home -> /var/home on Bazzite), and the user did not choose them. Every folder
+        // below that is still checked.
+        while (part != null && part.parent != null) {
             require(!Files.isSymbolicLink(part)) { "Symbolic links are not supported: $part" }
             part = part.parent
         }
