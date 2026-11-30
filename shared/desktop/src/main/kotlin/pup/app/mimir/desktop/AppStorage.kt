@@ -2,10 +2,17 @@ package pup.app.mimir.desktop
 
 import kotlinx.serialization.*
 import kotlinx.serialization.json.Json
+import pup.app.mimir.domain.ToolUsage
+import pup.app.mimir.domain.UsageStats
 import java.nio.file.*
 
 @Serializable
 data class Preferences(val theme: String = "system", val skippedVersion: String = "", val checkUpdates: Boolean = true)
+
+@Serializable
+data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)
+@Serializable
+data class StatsFile(val sinceMillis: Long, val tools: Map<String, ToolStatFile> = emptyMap())
 
 class AppStorage(val directory: Path = defaultDirectory()) {
     companion object {
@@ -47,6 +54,13 @@ class AppStorage(val directory: Path = defaultDirectory()) {
             emptyList()
         }
     }
+    fun hasStats(): Boolean = Files.exists(directory.resolve("stats.json"))
+    fun loadStats(): UsageStats = runCatching {
+        val file = json.decodeFromString<StatsFile>(Files.readString(directory.resolve("stats.json")))
+        UsageStats(file.sinceMillis, file.tools.mapValues { ToolUsage(it.value.games, it.value.spaceSavedBytes) })
+    }.getOrElse { UsageStats(System.currentTimeMillis()) }
+    fun saveStats(stats: UsageStats) = write(directory.resolve("stats.json"),
+        json.encodeToString(StatsFile(stats.sinceMillis, stats.tools.mapValues { ToolStatFile(it.value.games, it.value.spaceSavedBytes) })))
     fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
     fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))
     fun recoveryJournals(): List<Path> = Files.list(directory).use { it.filter { p -> p.fileName.toString().startsWith("organiser-") }.toList() }

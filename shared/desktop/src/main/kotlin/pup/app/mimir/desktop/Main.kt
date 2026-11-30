@@ -104,6 +104,8 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         LaunchedEffect(message) { if (message.isNotBlank()) { snackbar.showSnackbar(message); message = "" } }
         LaunchedEffect(Unit) {
             storage.corruptHistory?.let { notify("Job history could not be read, so it was set aside at $it and a fresh history was started.") }
+            val swept = withContext(Dispatchers.IO) { queue.sweepLeftovers() }
+            if (swept > 0) notify("Removed $swept unfinished work folder(s) left by an interrupted job.")
             val journals = withContext(Dispatchers.IO) { storage.recoveryJournals() }
             if (journals.isNotEmpty()) notify("An interrupted organiser operation needs review. Recovery files: ${storage.directory}")
             if (prefs.checkUpdates) runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", prefs.skippedVersion) } }.onSuccess { update = it }
@@ -303,15 +305,18 @@ private fun <T> Choice(label: String, value: T, values: List<T>, title: (T) -> S
 @Composable
 private fun QueueScreen(jobs: List<JobRecord>, queue: WorkQueue, scope: CoroutineScope, notify: (String) -> Unit) {
     var reset by remember { mutableStateOf(false) }
-    val completed = jobs.filter { it.status == JobStatus.Completed && it.item.tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Nsp) }
+    var resetStats by remember { mutableStateOf(false) }
+    val stats by queue.stats.collectAsState()
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Queue & history", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { reset = true }) { Text("Clear history & stats") }
+            TextButton(onClick = { resetStats = true }) { Text("Reset stats") }
+            TextButton(onClick = { reset = true }) { Text("Clear history") }
         }
-        Text("${completed.size} conversions · ${size(completed.sumOf { maxOf(0, it.item.inputBytes - it.outputBytes) })} saved", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (completed.isNotEmpty()) Text(completed.groupBy { it.item.tool }.entries.joinToString("   ·   ") { (tool, entries) ->
-            "${tool.title}: ${entries.size} games, ${size(entries.sumOf { maxOf(0, it.item.inputBytes - it.outputBytes) })}"
+        Text("${stats.totalGames} conversions · ${size(stats.totalSpaceSavedBytes)} saved in total", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (stats.totalGames > 0) Text(DesktopTool.entries.filter { stats.usage(it.name).games > 0 }.joinToString("   ·   ") { tool ->
+            val usage = stats.usage(tool.name)
+            "${tool.title}: ${usage.games} games, ${size(maxOf(0L, usage.spaceSavedBytes))}"
         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { scope.launch { queue.resume() } }) { Text("Resume queue") }
@@ -340,8 +345,10 @@ private fun QueueScreen(jobs: List<JobRecord>, queue: WorkQueue, scope: Coroutin
             } }
         }
     }
-    if (reset) AlertDialog(onDismissRequest = { reset = false }, title = { Text("Clear completed history and statistics?") }, text = { Text("Your files and active jobs are kept. Saved totals will start again.") },
+    if (reset) AlertDialog(onDismissRequest = { reset = false }, title = { Text("Clear completed history?") }, text = { Text("Your files, active jobs and lifetime stats are kept.") },
         confirmButton = { TextButton(onClick = { scope.launch { queue.clearFinished() }; reset = false }) { Text("Clear history") } }, dismissButton = { TextButton(onClick = { reset = false }) { Text("Keep history") } })
+    if (resetStats) AlertDialog(onDismissRequest = { resetStats = false }, title = { Text("Reset lifetime stats?") }, text = { Text("Your files and job history are kept. Saved totals will start again from zero.") },
+        confirmButton = { TextButton(onClick = { queue.resetStats(); resetStats = false }) { Text("Reset stats") } }, dismissButton = { TextButton(onClick = { resetStats = false }) { Text("Keep stats") } })
 }
 @Composable private fun SelectionContainerCompat(text: String) { androidx.compose.foundation.text.selection.SelectionContainer { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
 

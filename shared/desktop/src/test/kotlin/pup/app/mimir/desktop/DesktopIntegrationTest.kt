@@ -142,6 +142,32 @@ class DesktopIntegrationTest {
             assertEquals(finished.message, JobStatus.Completed, finished.status)
         } finally { queue.close() }
     }
+    @Test fun lifetimeStatsSurviveClearingHistory() = runBlocking {
+        val root = dir(); rom(root)
+        val storage = AppStorage(root.resolve("state")); val queue = WorkQueue(storage, ExecutionEngine(RuntimeBundle(root.resolve("runtime")), storage))
+        try {
+            queue.enqueue(listOf(LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()))
+            withTimeout(10000) { queue.stats.first { it.totalGames == 1 } }
+            queue.clearFinished()
+            assertTrue(queue.jobs.value.isEmpty()); assertEquals(1, queue.stats.value.totalGames)
+            assertEquals(1, AppStorage(root.resolve("state")).loadStats().totalGames)
+            queue.resetStats()
+            assertEquals(0, queue.stats.value.totalGames)
+        } finally { queue.close() }
+    }
+    @Test fun startupSweepRemovesLeftoverWorkFoldersOfInterruptedJobs() {
+        val root = dir(); rom(root)
+        val storage = AppStorage(root.resolve("state"))
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
+        storage.saveJobs(listOf(JobRecord(item, status = JobStatus.Running)))
+        val leftover = Files.createDirectory(root.resolve(".mimir-crashed")); Files.writeString(leftover.resolve("partial.zip"), "partial")
+        val unrelated = Files.createDirectory(root.resolve("My Folder"))
+        val queue = WorkQueue(storage, ExecutionEngine(RuntimeBundle(root.resolve("runtime")), storage))
+        try {
+            assertEquals(1, queue.sweepLeftovers())
+            assertFalse(Files.exists(leftover)); assertTrue(Files.exists(unrelated))
+        } finally { queue.close() }
+    }
     @Test fun missingBackendDoesNotTouchInput() {
         val root = dir(); val source = rom(root, "disc.iso")
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Rvz, root)).items.single()
