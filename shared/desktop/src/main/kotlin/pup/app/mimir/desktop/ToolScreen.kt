@@ -30,16 +30,17 @@ import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
 @Composable
-internal fun ToolScreen(tool: DesktopTool, runtime: RuntimeBundle, storage: AppStorage, dropped: Path?, consumeDrop: () -> Unit,
+internal fun ToolScreen(tool: DesktopTool, state: ToolState, runtime: RuntimeBundle, storage: AppStorage, dropped: Path?, consumeDrop: () -> Unit,
     enqueue: (List<WorkItem>) -> Unit, notify: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    var input by remember { mutableStateOf("") }; var output by remember { mutableStateOf("") }; var patch by remember { mutableStateOf("") }
-    var format by remember { mutableStateOf(RomArchiveFormat.Zip) }; var preset by remember { mutableStateOf(FrontendPreset.Other) }
-    var system by remember { mutableStateOf(ChdSystem.PlayStation1) }; var disc by remember { mutableStateOf(ChdDiscType.Dvd) }
-    var delete by remember { mutableStateOf(false) }; var overwrite by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<Preview?>(null) }; var selected by remember { mutableStateOf(setOf<String>()) }
-    var scanning by remember { mutableStateOf(false) }; var token by remember { mutableStateOf<StopToken?>(null) }
-    var confirm by remember { mutableStateOf(false) }; var query by remember { mutableStateOf("") }; var descending by remember { mutableStateOf(false) }
+    // Each of these reads and writes the matching field of [state], so the code below is unchanged.
+    var input by state::input; var output by state::output; var patch by state::patch
+    var format by state::format; var preset by state::preset
+    var system by state::system; var disc by state::disc
+    var delete by state::delete; var overwrite by state::overwrite
+    var preview by state::preview; var selected by state::selected
+    var scanning by state::scanning; var token by state::token
+    var confirm by state::confirm; var query by state::query; var descending by state::descending
     fun invalidate() { preview = null; selected = emptySet() }
     DisposableEffect(Unit) { onDispose { token?.cancelled = true } }
     LaunchedEffect(dropped) { dropped?.let { input = it.toString(); invalidate(); consumeDrop() } }

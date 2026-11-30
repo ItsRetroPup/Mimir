@@ -81,6 +81,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         val scope = rememberCoroutineScope()
         val jobs by queue.jobs.collectAsState()
         var tool by remember { mutableStateOf(DesktopTool.Organizer) }
+        val toolStates = remember { DesktopTool.entries.associateWith { ToolState() } }
         var page by remember { mutableStateOf("tool") }
         var message by remember { mutableStateOf("") }
         var update by remember { mutableStateOf<AvailableUpdate?>(null) }
@@ -128,7 +129,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
-                        else -> key(tool) { ToolScreen(tool, runtime, storage, dropped, consumeDrop, { items ->
+                        else -> key(tool) { ToolScreen(tool, toolStates.getValue(tool), runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
                         }, ::notify) }
                     }

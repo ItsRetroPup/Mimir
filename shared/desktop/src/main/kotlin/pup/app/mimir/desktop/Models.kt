@@ -50,8 +50,10 @@ data class WorkItem(
     val workspaceBytes: Long get() = if (tool == DesktopTool.Organizer) 0 else
         inputBytes * (if (tool in setOf(DesktopTool.Rvz, DesktopTool.Zcci)) 2 else 1) + 64L * 1024 * 1024
     val claims: Set<String> get() = (stamps.keys + actions.flatMap { listOf(it.source, it.target) } + target)
-        .filter { it.isNotBlank() }.map { Path.of(it).toAbsolutePath().normalize().toString().lowercase() }.toSet()
+        .filter { it.isNotBlank() }.map { Path.of(it).toAbsolutePath().normalize().toString().let { path -> if (caseSensitiveFiles) path else path.lowercase() } }.toSet()
 }
+/** Linux file systems treat Game.iso and game.iso as different files; Windows and macOS do not. */
+private val caseSensitiveFiles = System.getProperty("os.name").lowercase().contains("linux")
 @Serializable
 enum class JobStatus { Queued, Running, Completed, Failed, Cancelled, Interrupted }
 @Serializable
