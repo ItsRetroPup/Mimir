@@ -1,0 +1,146 @@
+package pup.app.mimir.desktop
+
+import pup.app.mimir.domain.*
+import java.nio.file.*
+import java.nio.file.attribute.BasicFileAttributes
+import java.io.RandomAccessFile
+
+class LibraryScanner {
+    fun scan(options: ScanOptions, token: StopToken = StopToken()): Preview {
+        val root = SafeFiles.checked(options.root)
+        require(Files.exists(root)) { "Choose an existing ROM folder or file." }
+        if (options.tool == DesktopTool.Patch) return patchPreview(options, token)
+        require(Files.isDirectory(root)) { "Choose a ROM folder." }
+        val paths = mutableListOf<Path>(); val notices = mutableListOf<String>()
+        Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
+            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                token.check()
+                if (dir.fileName.toString().startsWith(".mimir-")) return FileVisitResult.SKIP_SUBTREE
+                return FileVisitResult.CONTINUE
+            }
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                token.check()
+                if (attrs.isRegularFile && !file.fileName.toString().startsWith(".mimir-")) paths.add(file.toAbsolutePath().normalize())
+                return FileVisitResult.CONTINUE
+            }
+            override fun visitFileFailed(file: Path, exc: java.io.IOException): FileVisitResult {
+                notices += "Could not read $file: ${exc.message}"; return FileVisitResult.CONTINUE
+            }
+        })
+        val entries = paths.map { RomEntry(root.relativize(it).toString().replace('\\', '/'), it.fileName.toString(), sizeBytes = Files.size(it)) }
+        val descriptorCache = paths.filter { it.toString().substringAfterLast('.').lowercase() in setOf("cue", "gdi") }
+            .associateWith { token.check(); runCatching { descriptorTracks(it) } }
+        val trackReferences = descriptorCache.values.mapNotNull { it.getOrNull() }.flatten().groupingBy { it.toString().lowercase() }.eachCount()
+        if (options.tool == DesktopTool.Organizer) {
+            val plan = ChangePlanner.buildPlan(RomScanner.scan(entries), options.preset)
+            val items = plan.changes.mapNotNull { change ->
+                try {
+                val actions = change.operations.map { op -> when (op) {
+                    is FileOperation.CreateDirectory -> Action("mkdir", target = SafeFiles.inside(root, op.relativePath).toString())
+                    is FileOperation.MoveFile -> Action("move", SafeFiles.inside(root, op.sourcePath).toString(), SafeFiles.inside(root, op.targetPath).toString())
+                    is FileOperation.WriteTextFile -> Action("write", target = SafeFiles.inside(root, op.relativePath).toString(), text = op.contents)
+                    else -> error("Unsupported organiser operation")
+                } }
+                val sources = change.sourceFiles.map { SafeFiles.inside(root, it) }.toMutableSet()
+                val extraMoves = mutableListOf<Action>()
+                for (descriptor in sources.toList().filter { it in descriptorCache }) {
+                    val tracks = descriptorCache.getValue(descriptor).getOrThrow()
+                    val move = actions.firstOrNull { it.kind == "move" && it.source == descriptor.toString() }
+                    if (move != null) {
+                        for (track in tracks) {
+                            require(descriptorCache.entries.none { (other, result) ->
+                                other !in sources && result.getOrNull().orEmpty().any { it.toString().equals(track.toString(), true) }
+                            }) { "Track ${track.fileName} is shared with a descriptor outside this game set." }
+                            val target = Path.of(move.target).parent.resolve(track.fileName).toString()
+                            val existingMove = (actions + extraMoves).firstOrNull { it.kind == "move" && it.source.equals(track.toString(), true) }
+                            require(existingMove == null || existingMove.target.equals(target, true)) { "Conflicting track destination: $track" }
+                            if (existingMove == null) extraMoves += Action("move", track.toString(), target)
+                        }
+                    }
+                    sources.addAll(tracks)
+                }
+                val allActions = actions.filter { it.kind != "write" } + extraMoves + actions.filter { it.kind == "write" }
+                WorkItem(tool = options.tool, title = change.title, source = root.toString(), target = SafeFiles.inside(root, change.detailPath).toString(),
+                    stamps = sources.associate { it.toString() to SafeFiles.stamp(it) }, actions = allActions)
+                } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${change.title}: ${e.message}"; null }
+            }
+            return Preview(items, notices + plan.conflicts, paths.size)
+        }
+        val items = mutableListOf<WorkItem>(); val reserved = mutableSetOf<String>()
+        val aliases = options.tool.converter?.folderAliases.orEmpty()
+        for (path in paths.sortedBy { it.toString().lowercase() }) {
+            token.check()
+            val ext = path.fileName.toString().substringAfterLast('.', "").lowercase()
+            val relative = root.relativize(path)
+            val parentNames = listOf(root.fileName.toString()) + (0 until relative.nameCount - 1).map { relative.getName(it).toString() }
+            val direct = path.parent == root
+            val system = if (options.tool == DesktopTool.Chd) ChdSystem.entries.firstOrNull { s -> parentNames.any { SystemFolders.matches(it, s.folderAliases) } }
+                ?: ChdPlanner.extensionsWithOneSystem[ext] ?: options.chdSystem else null
+            val eligible = when (options.tool) {
+                DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
+                DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
+                else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
+            }
+            if (!eligible) continue
+            try {
+                if (options.tool == DesktopTool.Xiso) {
+                    val offset = RandomAccessFile(path.toFile(), "r").use { Xiso.findPartitionOffset(LocalImage(it), it.length()) }
+                    if (offset == null || offset == 0L) continue
+                }
+                if (options.tool == DesktopTool.Zcci) {
+                    val state = RandomAccessFile(path.toFile(), "r").use { ThreeDsRom.inspect(LocalImage(it), it.length()) }
+                    require(state == ThreeDsRomState.Decrypted) { "${path.fileName}: $state. A decrypted 3DS cartridge image is required." }
+                }
+                val extension = if (options.tool == DesktopTool.Archive) options.format.extension else options.tool.extension
+                val target = if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
+                    else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
+                    else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
+                require(target != path) { "Choose a separate output folder for Xbox XISO; source replacement is not enabled." }
+                if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
+                val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
+                val inputs = listOf(path) + tracks
+                // Retaining tracks referenced by any other descriptor is conservative and safe.
+                val shared = tracks.any { trackReferences.getValue(it.toString().lowercase()) > 1 } ||
+                    descriptorCache.any { (descriptor, result) -> descriptor.parent == path.parent && result.isFailure }
+                items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
+                    stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
+                    format = extension, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
+                    deleteSource = options.deleteSource && !shared, targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null,
+                    warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
+            } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
+        }
+        return Preview(items, notices, paths.size)
+    }
+    private fun patchPreview(options: ScanOptions, token: StopToken): Preview {
+        token.check()
+        val source = SafeFiles.checked(options.root)
+        val patch = SafeFiles.checked(requireNotNull(options.patch) { "Choose an IPS, UPS or BPS patch." })
+        require(Files.size(patch) <= 128L * 1024 * 1024) { "Patch exceeds the 128 MiB safety limit." }
+        val zipped = source.toString().endsWith(".zip", true)
+        val name = if (zipped) ZippedRom.largestEntry(open = { Files.newInputStream(source) }, ensureActive = token::check).name.substringAfterLast('/') else source.fileName.toString()
+        val resultName = RomPatcher.outputFileName(name, patch.fileName.toString())
+        val targetName = if (zipped) resultName.substringBeforeLast('.') + ".zip" else resultName
+        val target = SafeFiles.checked((options.output ?: source.parent).resolve(targetName))
+        require(target != source && target != patch) { "The patched output must have a different path from its inputs." }
+        return Preview(listOf(WorkItem(tool = DesktopTool.Patch, title = source.fileName.toString(), source = source.toString(), target = target.toString(),
+            patch = patch.toString(), stamps = listOf(source, patch).associate { it.toString() to SafeFiles.stamp(it) },
+            targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null)), emptyList(), 1)
+    }
+}
+
+fun descriptorTracks(path: Path): List<Path> {
+    require(Files.size(path) < 4 * 1024 * 1024) { "Disc descriptor is too large." }
+    val lines = Files.readAllLines(path)
+    val names = if (path.toString().endsWith(".cue", true)) lines.mapNotNull { Regex("""(?i)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+""").find(it)?.let { m -> m.groupValues[1].ifEmpty { m.groupValues[2] } } }
+    else lines.drop(1).filter { it.isNotBlank() }.map { line ->
+        val m = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+\s*$""").find(line)
+        requireNotNull(m) { "Malformed GDI descriptor." }; m.groupValues[1].ifEmpty { m.groupValues[2] }
+    }
+    require(names.isNotEmpty()) { "No track files found in descriptor." }
+    return names.map { name ->
+        val track = SafeFiles.inside(path.parent, name.replace('\\', '/'))
+        require(track.parent == path.parent && track != path) { "Track references must be in the descriptor's folder." }
+        require(Files.isRegularFile(track, LinkOption.NOFOLLOW_LINKS)) { "Missing track: $name" }
+        track
+    }.distinct()
+}

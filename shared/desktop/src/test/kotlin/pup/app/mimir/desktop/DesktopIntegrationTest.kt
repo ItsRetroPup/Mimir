@@ -1,0 +1,212 @@
+package pup.app.mimir.desktop
+
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import pup.app.mimir.domain.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import java.nio.file.*
+import java.util.zip.ZipFile
+
+class DesktopIntegrationTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun dir() = temp.newFolder().toPath().toRealPath()
+    private fun rom(root: Path, name: String = "Pokémon (日本).gba"): Path = Files.write(root.resolve(name), ByteArray(8192) { (it % 251).toByte() })
+    private fun engine(root: Path) = ExecutionEngine(RuntimeBundle(root.resolve("missing-runtime")), AppStorage(root.resolve("state")))
+
+    @Test fun zipRoundTripKeepsOriginal() {
+        val root = dir(); val source = rom(root)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
+        val bytes = engine(root).execute(item, StopToken()) { _, _ -> }
+        assertTrue(bytes > 0); assertTrue(Files.exists(source))
+        ZipFile(item.target).use { zip -> assertArrayEquals(Files.readAllBytes(source), zip.getInputStream(zip.entries().nextElement()).readBytes()) }
+    }
+    @Test fun sevenZipRoundTripCanDeleteVerifiedOriginal() {
+        val root = dir(); val source = rom(root)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root, format = RomArchiveFormat.SevenZip, deleteSource = true)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertFalse(Files.exists(source)); assertTrue(Files.exists(Path.of(item.target)))
+    }
+    @Test fun changedInputIsRejectedBeforeWriting() {
+        val root = dir(); val source = rom(root)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
+        Files.writeString(source, "changed")
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertFalse(Files.exists(Path.of(item.target))); assertEquals("changed", Files.readString(source))
+    }
+    @Test fun outputAppearingAfterPreviewIsKept() {
+        val root = dir(); rom(root)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
+        val target = Path.of(item.target); Files.writeString(target, "existing output")
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertEquals("existing output", Files.readString(target))
+    }
+    @Test fun overwriteMustMatchReviewedTarget() {
+        val root = dir(); rom(root); val target = root.resolve("Pokémon (日本).zip"); Files.writeString(target, "old")
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single().copy(overwrite = true)
+        Files.writeString(target, "changed since preview")
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertEquals("changed since preview", Files.readString(target))
+    }
+    @Test fun cancellationKeepsSourceAndCleansWorkspace() {
+        val root = dir(); val source = rom(root)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root, deleteSource = true)).items.single()
+        val token = StopToken()
+        assertThrows(WorkStopped::class.java) { engine(root).execute(item, token) { _, phase -> if (phase == "Archiving") token.cancelled = true } }
+        assertTrue(Files.exists(source)); assertFalse(Files.exists(Path.of(item.target)))
+        assertTrue(Files.list(root).use { it.noneMatch { p -> p.fileName.toString().startsWith(".mimir-") } })
+    }
+    @Test fun scansDoNotFollowSymlinks() {
+        val root = dir(); val outside = rom(dir()); Files.createSymbolicLink(root.resolve("outside.gba"), outside)
+        assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { SafeFiles.inside(root, "../escape") }
+    }
+    @Test fun cueReferencesCannotEscapeFolder() {
+        val root = dir(); val cue = Files.writeString(root.resolve("disc.cue"), "FILE \"../other.bin\" BINARY\nTRACK 01 MODE1/2352")
+        assertThrows(IllegalArgumentException::class.java) { descriptorTracks(cue) }
+    }
+    @Test fun sharedTracksDisableSourceDeletion() {
+        val root = dir(); Files.write(root.resolve("shared.bin"), ByteArray(1024))
+        for (name in listOf("first.cue", "second.cue")) Files.writeString(root.resolve(name), "FILE \"shared.bin\" BINARY\n TRACK 01 MODE1/2352")
+        val items = LibraryScanner().scan(ScanOptions(DesktopTool.Chd, root, deleteSource = true)).items
+        assertEquals(2, items.size); assertTrue(items.all { !it.deleteSource && it.warnings.isNotEmpty() })
+    }
+    @Test fun organiserWritesRelativePlaylists() {
+        val root = dir(); rom(root, "Game (Disc 1).iso"); rom(root, "Game (Disc 2).iso")
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        val playlist = Files.readString(Path.of(item.target))
+        assertTrue(playlist.contains("Game (Disc 1).iso")); assertFalse(playlist.contains(root.toString()))
+    }
+    @Test fun organiserIncludesReferencedTracksAndSkipsSharedMoves() {
+        val root = dir()
+        Files.write(root.resolve("first.bin"), ByteArray(128)); Files.write(root.resolve("second.bin"), ByteArray(128))
+        Files.writeString(root.resolve("Game (Disc 1).cue"), "FILE \"first.bin\" BINARY\n TRACK 01 MODE1/2352")
+        Files.writeString(root.resolve("Game (Disc 2).cue"), "FILE \"second.bin\" BINARY\n TRACK 01 MODE1/2352")
+        val other = Files.writeString(root.resolve("Other.cue"), "FILE \"first.bin\" BINARY\n TRACK 01 MODE1/2352")
+        val blocked = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root, preset = FrontendPreset.EsDe))
+        assertTrue(blocked.items.isEmpty()); assertTrue(blocked.notices.any { it.contains("shared") })
+        Files.delete(other)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root, preset = FrontendPreset.EsDe)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertTrue(Files.exists(root.resolve("Game.m3u/first.bin")))
+        assertTrue(Files.exists(root.resolve("Game.m3u/second.bin")))
+        assertTrue(Files.readString(Path.of(item.target)).contains("Game (Disc 1).cue"))
+    }
+    @Test fun organiserRollsBackEarlierActionsAfterConflict() {
+        val root = dir(); val source = rom(root, "source.iso"); val moved = root.resolve("moved.iso"); val conflict = Files.writeString(root.resolve("existing.m3u"), "keep")
+        val item = WorkItem(tool = DesktopTool.Organizer, title = "Rollback", source = root.toString(), target = conflict.toString(),
+            stamps = mapOf(source.toString() to SafeFiles.stamp(source)), actions = listOf(Action("move", source.toString(), moved.toString()), Action("write", target = conflict.toString(), text = "new")))
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertTrue(Files.exists(source)); assertFalse(Files.exists(moved)); assertEquals("keep", Files.readString(conflict))
+    }
+    @Test fun patchWritesNewCopy() {
+        val root = dir(); val source = Files.write(root.resolve("Game.gba"), byteArrayOf(1, 2, 3))
+        val patch = Files.write(root.resolve("Hack.ips"), "PATCH".toByteArray() + byteArrayOf(0,0,1,0,1,9) + "EOF".toByteArray())
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Patch, source, patch = patch)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertArrayEquals(byteArrayOf(1,9,3), Files.readAllBytes(Path.of(item.target))); assertArrayEquals(byteArrayOf(1,2,3), Files.readAllBytes(source))
+    }
+    @Test fun interruptedJobsDoNotAutomaticallyRestart() {
+        val root = dir(); val storage = AppStorage(root)
+        val item = WorkItem(tool = DesktopTool.Archive, title = "Test", source = "source", target = "target", stamps = emptyMap())
+        storage.saveJobs(listOf(JobRecord(item, JobStatus.Running), JobRecord(item.copy(id = "other"), JobStatus.Queued)))
+        assertTrue(storage.loadJobs().all { it.status == JobStatus.Interrupted })
+    }
+    @Test fun queueCompletesBuiltInJobsAndRejectsOverlap() = runBlocking {
+        val root = dir(); rom(root)
+        val storage = AppStorage(root.resolve("state")); val queue = WorkQueue(storage, ExecutionEngine(RuntimeBundle(root.resolve("runtime")), storage))
+        try {
+            val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { queue.enqueue(listOf(item, item.copy(id = "duplicate"))) } }
+            assertTrue(queue.jobs.value.isEmpty())
+            queue.enqueue(listOf(item))
+            val finished = withTimeout(10000) { queue.jobs.first { it.any { j -> j.status == JobStatus.Completed || j.status == JobStatus.Failed } } }.single()
+            assertEquals(finished.message, JobStatus.Completed, finished.status)
+        } finally { queue.close() }
+    }
+    @Test fun missingBackendDoesNotTouchInput() {
+        val root = dir(); val source = rom(root, "disc.iso")
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Rvz, root)).items.single()
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertTrue(Files.exists(source)); assertFalse(Files.exists(Path.of(item.target)))
+    }
+    @Test fun runtimePathsAreAbsoluteForDevelopmentBundles() {
+        val runtime = RuntimeBundle(Path.of("runtime/bundles", RuntimeBundle.platform()))
+        assertTrue(runtime.root.isAbsolute)
+        assertTrue(runtime.required(DesktopTool.Nsz).all { it.isAbsolute && it.startsWith(runtime.root) })
+    }
+    @Test fun runtimeManifestRejectsTampering() {
+        val root = dir(); val bin = Files.createDirectories(root.resolve("bin")); val exe = Files.writeString(bin.resolve(if (System.getProperty("os.name").contains("Windows")) "chdman.exe" else "chdman"), "binary")
+        val relative = root.relativize(exe).toString().replace('\\', '/')
+        Files.writeString(root.resolve("manifest.json"), """{"schema":1,"platform":"${RuntimeBundle.platform()}","files":{"$relative":"bad-hash"}}""")
+        assertThrows(IllegalArgumentException::class.java) { RuntimeBundle(root).validate(DesktopTool.Chd, StopToken()) }
+    }
+    @Test fun xboxConversionWritesSeparateVerifiedImage() {
+        val root = dir(); val source = root.resolve("Synthetic.iso")
+        val partition = Xiso.REDUMP_PARTITION_OFFSETS.last()
+        fun put32(bytes: ByteArray, offset: Int, value: Int) { repeat(4) { bytes[offset + it] = (value ushr (8 * it)).toByte() } }
+        java.io.RandomAccessFile(source.toFile(), "rw").use { file ->
+            file.setLength(partition + 510 * 2048)
+            val header = ByteArray(2048); val magic = "MICROSOFT*XBOX*MEDIA".toByteArray()
+            magic.copyInto(header); magic.copyInto(header, 0x7EC); put32(header, 20, 300); put32(header, 24, 2048)
+            file.seek(partition + 32 * 2048); file.write(header)
+            val table = ByteArray(2048); put32(table, 4, 500); put32(table, 8, 4096)
+            val name = "default.xbe".toByteArray(); table[13] = name.size.toByte(); name.copyInto(table, 14)
+            file.seek(partition + 300 * 2048); file.write(table)
+            file.seek(partition + 500 * 2048); file.write(ByteArray(4096) { (it % 251).toByte() })
+        }
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Xiso, root)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertEquals(root.resolve("XISO/Synthetic.iso"), Path.of(item.target))
+        assertTrue(Files.exists(source)); assertTrue(Files.size(Path.of(item.target)) < Files.size(source))
+        assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.Xiso, root.resolve("XISO"))).items.isEmpty())
+    }
+    @Test fun bundledAzaharRoundTripsSyntheticDecryptedCartridge() {
+        val bundle = System.getenv("MIMIR_TEST_RUNTIME")
+        org.junit.Assume.assumeTrue("Set MIMIR_TEST_RUNTIME to enable bundled converters", bundle != null)
+        val root = dir(); val bytes = ByteArray(1024 * 1024)
+        fun put32(offset: Int, value: Int) { repeat(4) { bytes[offset + it] = (value ushr (8 * it)).toByte() } }
+        "NCSD".toByteArray().copyInto(bytes, 0x100); put32(0x104, bytes.size / 512)
+        put32(0x120, 1); put32(0x124, bytes.size / 512 - 1)
+        "NCCH".toByteArray().copyInto(bytes, 0x300); put32(0x304, bytes.size / 512 - 1); bytes[0x38F] = 4
+        val source = Files.write(root.resolve("Synthetic.3ds"), bytes)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Zcci, root)).items.single()
+        ExecutionEngine(RuntimeBundle(Path.of(bundle!!)), AppStorage(root.resolve("state"))).execute(item, StopToken()) { _, _ -> }
+        assertTrue(Files.exists(source)); assertTrue(Files.size(Path.of(item.target)) > 0)
+    }
+    @Test fun bundledDolphinRoundTripsSyntheticGameCubeImage() {
+        val bundle = System.getenv("MIMIR_TEST_RUNTIME")
+        org.junit.Assume.assumeTrue("Set MIMIR_TEST_RUNTIME to enable bundled converters", bundle != null)
+        val root = dir(); val bytes = ByteArray(1024 * 1024)
+        "MIMIR0".toByteArray().copyInto(bytes)
+        byteArrayOf(0xC2.toByte(), 0x33, 0x9F.toByte(), 0x3D).copyInto(bytes, 0x1C)
+        fun put32be(offset: Int, value: Int) { repeat(4) { bytes[offset + it] = (value ushr (24 - 8 * it)).toByte() } }
+        put32be(0x424, 0x8000); put32be(0x428, 12); put32be(0x42C, 12)
+        bytes[0x8000] = 1; put32be(0x8008, 1)
+        for (index in 0x10000 until bytes.size) bytes[index] = (index % 251).toByte()
+        val source = Files.write(root.resolve("Synthetic.iso"), bytes)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Rvz, root)).items.single()
+        ExecutionEngine(RuntimeBundle(Path.of(bundle!!)), AppStorage(root.resolve("state"))).execute(item, StopToken()) { _, _ -> }
+        assertTrue(Files.exists(source)); assertTrue(Files.size(Path.of(item.target)) > 0)
+    }
+    @Test fun installedChdmanConvertsAndVerifiesDvd() {
+        val executable = System.getenv("MIMIR_TEST_CHDMAN")
+        org.junit.Assume.assumeTrue("Set MIMIR_TEST_CHDMAN to enable the real backend test", executable != null)
+        val root = dir(); val runtimeRoot = root.resolve("runtime"); Files.createDirectories(runtimeRoot.resolve("bin"))
+        val binaryName = if (System.getProperty("os.name").contains("Windows")) "chdman.exe" else "chdman"
+        val binary = Files.copy(Path.of(executable!!), runtimeRoot.resolve("bin/$binaryName")); binary.toFile().setExecutable(true)
+        val hash = SafeFiles.digest(binary, StopToken())
+        Files.writeString(runtimeRoot.resolve("manifest.json"), """{"schema":1,"platform":"${RuntimeBundle.platform()}","files":{"bin/$binaryName":"$hash"}}""")
+        val source = Files.write(root.resolve("Synthetic.iso"), ByteArray(2048 * 64) { (it % 251).toByte() })
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Chd, root, chdSystem = ChdSystem.PlayStation2)).items.single()
+        val engine = ExecutionEngine(RuntimeBundle(runtimeRoot), AppStorage(root.resolve("state")))
+        engine.execute(item, StopToken()) { _, _ -> }
+        assertTrue(Files.exists(source)); assertTrue(Files.size(Path.of(item.target)) > 0)
+    }
+    @Test fun updatesCompareVersionsNumerically() {
+        assertTrue(Updates.newer("0.10.0", "0.9.0")); assertFalse(Updates.newer("0.1.0", "0.1.0")); assertFalse(Updates.newer("0.2.0-beta", "0.1.0"))
+    }
+}

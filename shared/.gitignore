@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+**/build/
+.idea/
+*.iml
+.DS_Store
+runtime/bundles/**
+!runtime/bundles/.gitkeep
+runtime/sources/
+__pycache__/
+*.pyc
+
+.gradle-user/

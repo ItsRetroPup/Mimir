@@ -1,0 +1,57 @@
+package pup.app.mimir.desktop
+
+import kotlinx.serialization.*
+import kotlinx.serialization.json.Json
+import java.nio.file.*
+
+@Serializable
+data class Preferences(val theme: String = "system", val skippedVersion: String = "", val checkUpdates: Boolean = true)
+
+class AppStorage(val directory: Path = defaultDirectory()) {
+    companion object {
+        fun defaultDirectory(): Path {
+            val os = System.getProperty("os.name").lowercase()
+            val home = Path.of(System.getProperty("user.home"))
+            return when {
+                os.contains("win") -> Path.of(System.getenv("LOCALAPPDATA") ?: home.resolve("AppData/Local").toString(), "Mimir")
+                os.contains("mac") -> home.resolve("Library/Application Support/Mimir")
+                else -> Path.of(System.getenv("XDG_DATA_HOME") ?: home.resolve(".local/share").toString(), "mimir")
+            }
+        }
+    }
+    val keys: Path get() = directory.resolve("keys/prod.keys")
+    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    init { SafeFiles.privateDirectory(SafeFiles.checked(directory)) }
+    @Synchronized private fun write(path: Path, contents: String) {
+        val temp = Files.createTempFile(directory, ".state-", ".tmp")
+        try {
+            Files.writeString(temp, contents); SafeFiles.force(temp)
+            try { Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }
+            catch (_: AtomicMoveNotSupportedException) { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING) }
+        } finally { Files.deleteIfExists(temp) }
+    }
+    fun loadJobs(): List<JobRecord> {
+        val file = directory.resolve("jobs.json")
+        if (!Files.exists(file)) return emptyList()
+        return try { json.decodeFromString<List<JobRecord>>(Files.readString(file)).map {
+            if (it.status in setOf(JobStatus.Running, JobStatus.Queued)) it.copy(status = JobStatus.Interrupted, phase = "Review and scan again", progress = null) else it
+        } } catch (e: Exception) { throw IllegalStateException("Could not read job history at $file. Keep this file for recovery.", e) }
+    }
+    fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
+    fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))
+    fun recoveryJournals(): List<Path> = Files.list(directory).use { it.filter { p -> p.fileName.toString().startsWith("organiser-") }.toList() }
+    fun loadPreferences(): Preferences = runCatching { json.decodeFromString<Preferences>(Files.readString(directory.resolve("preferences.json"))) }.getOrDefault(Preferences())
+    fun savePreferences(prefs: Preferences) = write(directory.resolve("preferences.json"), json.encodeToString(prefs))
+    fun importKeys(source: Path) {
+        require(Files.size(source) in 1..1024 * 1024) { "Choose a non-empty prod.keys file smaller than 1 MiB." }
+        val text = Files.readString(SafeFiles.checked(source))
+        require(text.lineSequence().any { Regex("""^\s*[a-zA-Z0-9_]+\s*=\s*[a-fA-F0-9]+\s*$""").matches(it) }) { "This does not look like a prod.keys file." }
+        SafeFiles.privateDirectory(directory.resolve("keys"))
+        val temp = Files.createTempFile(keys.parent, ".keys-", ".tmp")
+        try {
+            Files.writeString(temp, text)
+            runCatching { Files.setPosixFilePermissions(temp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
+            Files.move(temp, keys, StandardCopyOption.REPLACE_EXISTING)
+        } finally { Files.deleteIfExists(temp) }
+    }
+}

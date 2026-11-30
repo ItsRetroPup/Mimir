@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Exercise both worker directions using synthetic PFS0 data and zero-valued test keys.
+
+This contains no game data or real keys and does not validate encrypted NCA handling.
+Run with the bundled standalone Python, not the system interpreter.
+"""
+import argparse
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_worker(source, output, keys, direction, driver):
+    request = dict(protocol=1, source=str(source), output=str(output), keys=str(keys), direction=direction)
+    result = subprocess.run([sys.executable, '-I', '-B', str(driver)],
+                            input=json.dumps(request) + '\n', text=True, capture_output=True, timeout=90)
+    events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+    if result.returncode or not any(event.get('verified') for event in events):
+        raise RuntimeError(f'Worker {direction} failed: {events}; exit={result.returncode}; {result.stderr[-4000:]}')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--worker', type=Path, default=ROOT / 'runtime/python/nsz_worker.py')
+    args = parser.parse_args()
+    from nsz.Fs import Pfs0
+    with tempfile.TemporaryDirectory(prefix='mimir-nsz-smoke-') as folder:
+        root = Path(folder)
+        source = root / 'synthetic.nsp'
+        payload = b'Mimir synthetic fixture\n' * 1024
+        with contextlib.redirect_stdout(io.StringIO()):
+            with Pfs0.Pfs0Stream(0x40, 0x10, str(source)) as container:
+                container.add('fixture.txt', len(payload)).write(payload)
+        keys = root / 'synthetic.keys'
+        names = ['aes_kek_generation_source', 'aes_key_generation_source', 'titlekek_source',
+                 'key_area_key_application_source', 'key_area_key_ocean_source', 'key_area_key_system_source']
+        keys.write_text(''.join(name + ' = ' + '00' * 16 + '\n' for name in names) + 'header_key = ' + '00' * 32 + '\n')
+        # This non-NCA fixture needs no cryptographic keys. Mock only the key loader in a
+        # temporary test driver: production worker validation remains unchanged.
+        driver = root / 'driver.py'
+        driver.write_text("""import importlib.util, multiprocessing
+from nsz.nut import Keys
+Keys.load = lambda path: True
+spec = importlib.util.spec_from_file_location('mimir_worker', %r)
+worker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(worker)
+if __name__ == '__main__':
+    multiprocessing.freeze_support()
+    worker.main()
+""" % str(args.worker.resolve()))
+        compressed = root / 'compressed.nsz'; restored = root / 'restored.nsp' 
+        run_worker(source, compressed, keys, 'compress', driver)
+        run_worker(compressed, restored, keys, 'decompress', driver)
+        # Compare embedded fixture content; PFS0 padding may be rewritten by upstream NSZ.
+        from nsz.Fs import Nsp
+        container = Nsp.Nsp(); container.open(str(restored), 'rb')
+        try:
+            entries = list(container)
+            assert len(entries) == 1 and entries[0]._path == 'fixture.txt'
+            assert entries[0].read() == payload
+        finally:
+            container.close()
+    print('NSP → NSZ → NSP worker smoke passed with synthetic data and dummy keys.')
+
+
+if __name__ == '__main__':
+    main()
