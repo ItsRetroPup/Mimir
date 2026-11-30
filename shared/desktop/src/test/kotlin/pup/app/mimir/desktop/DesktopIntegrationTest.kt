@@ -61,6 +61,10 @@ class DesktopIntegrationTest {
         val root = dir(); val real = Files.createDirectory(root.resolve("real")); Files.createSymbolicLink(root.resolve("link"), real)
         assertThrows(IllegalArgumentException::class.java) { SafeFiles.checked(root.resolve("link/game.gba")) }
     }
+    @Test fun everyConverterToolHasARunner() {
+        // The organiser is handled separately; every other tool must be registered in ToolRunners.
+        DesktopTool.entries.filter { it != DesktopTool.Organizer }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+    }
     @Test fun cancellationKeepsSourceAndCleansWorkspace() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root, deleteSource = true)).items.single()
