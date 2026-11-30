@@ -23,6 +23,8 @@ class JobContext(
     val keys: Path,
     val processes: ProcessRunner,
     val progress: (Float?, String) -> Unit,
+    /** How much of the computer the converter may use (taken from Settings when the job starts). */
+    val cpu: CpuLimit = CpuLimit(),
 )
 
 /** One conversion tool. To add a tool: write a runner, then register it in [ToolRunners]. */
@@ -44,9 +46,9 @@ object ToolRunners {
 
 private fun runChd(ctx: JobContext) = with(ctx) {
     val exe = runtime.executable("chdman").toString()
-    processes.run(listOf(exe, item.discMode, "-i", source.toString(), "-o", temp.toString()), source.parent, token, progress)
+    processes.run(cpu.wrap(listOf(exe, item.discMode, "-i", source.toString(), "-o", temp.toString()) + cpu.chdmanArgs()), source.parent, token, progress)
     progress(null, "Verifying CHD")
-    processes.run(listOf(exe, "verify", "-i", temp.toString()), workspace, token, progress)
+    processes.run(cpu.wrap(listOf(exe, "verify", "-i", temp.toString())), workspace, token, progress)
     Unit
 }
 

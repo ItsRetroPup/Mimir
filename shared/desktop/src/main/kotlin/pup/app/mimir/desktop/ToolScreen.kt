@@ -30,7 +30,7 @@ import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
 @Composable
-internal fun ToolScreen(tool: DesktopTool, state: ToolState, runtime: RuntimeBundle, storage: AppStorage, dropped: Path?, consumeDrop: () -> Unit,
+internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences, savePrefs: (Preferences) -> Unit, runtime: RuntimeBundle, storage: AppStorage, dropped: Path?, consumeDrop: () -> Unit,
     enqueue: (List<WorkItem>) -> Unit, notify: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     // Each of these reads and writes the matching field of [state], so the code below is unchanged.
@@ -62,6 +62,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, runtime: RuntimeBun
             if (tool == DesktopTool.Chd) {
                 Choice("Unlabelled folder", system, ChdSystem.entries, { it.displayName }, !scanning) { system = it; invalidate() }
                 Choice("PS2 mode", disc, ChdDiscType.entries, { it.displayName }, !scanning) { disc = it; invalidate() }
+                Choice("CPU", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { savePrefs(prefs.copy(cpuThreads = it)) }
             }
             if (tool in setOf(DesktopTool.Nsz, DesktopTool.Nsp)) {
                 OutlinedButton(onClick = { choosePath(false)?.let { path -> scope.launch {
