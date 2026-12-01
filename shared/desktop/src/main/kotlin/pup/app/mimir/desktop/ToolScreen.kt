@@ -39,7 +39,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
     val scope = rememberCoroutineScope()
     // Each of these reads and writes the matching field of [state], so the code below is unchanged.
     var input by state::input; var output by state::output; var patch by state::patch
-    var format by state::format; var preset by state::preset
+    var format by state::format; var preset by state::preset; var replacePlaylists by state::replacePlaylists
     var system by state::system; var disc by state::disc
     var nsz by state::nsz
     var delete by state::delete; var overwrite by state::overwrite
@@ -60,7 +60,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (!canScan) return
         scanning = true; val stop = StopToken(); token = stop
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz), stop) } }
+            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists), stop) } }
                 .onSuccess { preview = it; selected = it.items.filter { item -> item.targetStamp == null }.map { item -> item.id }.toSet() }
                 .onFailure { notify(it.message.orEmpty()) }
             scanning = false
@@ -104,6 +104,13 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             }
         }
         if (tool == DesktopTool.Organizer) LayoutCards(preset, !scanning) { preset = it; invalidate() }
+        if (tool == DesktopTool.Organizer) Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(replacePlaylists, { replacePlaylists = it; invalidate() }, enabled = !scanning)
+                Text("Also reorganise games that already have a playlist", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("Moves their discs into the layout above and writes a fresh playlist. The old playlist is only removed once everything else worked. Playlists that list other files are left alone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (tool == DesktopTool.Archive) Choice("Archive", format, RomArchiveFormat.entries, { it.displayName }, !scanning) { format = it; invalidate() }
             if (tool == DesktopTool.Chd) {
@@ -240,7 +247,7 @@ private fun ReviewRow(item: WorkItem, isSelected: Boolean, overwrite: Boolean, e
                     Text(if (expanded) "Hide ${item.actions.size} changes" else "Show ${item.actions.size} changes", style = MaterialTheme.typography.bodySmall)
                 }
                 if (expanded) item.actions.forEach { action ->
-                    Text("${when (action.kind) { "mkdir" -> "Create folder"; "move" -> "Move file"; else -> "Create playlist" }}: ${action.source.takeIf { it.isNotBlank() }?.let { File(it).name + " → " }.orEmpty()}${File(action.target).name}",
+                    Text("${when { action.kind == "mkdir" -> "Create folder"; action.kind == "discard" -> "Remove the old playlist (kept until the job succeeds)"; action.kind == "move" && action.target.endsWith(".mimir-old") -> "Set the old playlist aside"; action.kind == "move" -> "Move file"; else -> "Create playlist" }}: ${action.source.takeIf { it.isNotBlank() }?.let { File(it).name + " → " }.orEmpty()}${File(action.target).name}",
                         style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
             }

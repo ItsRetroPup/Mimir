@@ -159,6 +159,28 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
         assertTrue(Files.exists(source)); assertFalse(Files.exists(moved)); assertEquals("keep", Files.readString(conflict))
     }
+    @Test fun organiserCanSweepAGameThatAlreadyHasAPlaylistIntoAFolder() {
+        val root = dir(); rom(root, "Game (Disc 1).iso"); rom(root, "Game (Disc 2).iso")
+        Files.writeString(root.resolve("Game.m3u"), "Game (Disc 1).iso\nGame (Disc 2).iso\n")
+        val untouched = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root, preset = FrontendPreset.EsDe))
+        assertTrue(untouched.items.isEmpty())
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root, preset = FrontendPreset.EsDe, replacePlaylists = true)).items.single()
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertTrue(Files.isDirectory(root.resolve("Game.m3u")))
+        assertTrue(Files.exists(root.resolve("Game.m3u/Game (Disc 1).iso")))
+        assertTrue(Files.readString(root.resolve("Game.m3u/Game.m3u")).contains("Game (Disc 2).iso"))
+        assertFalse(Files.exists(root.resolve("Game.m3u.mimir-old")))
+    }
+    @Test fun sweepingAnExistingPlaylistRestoresItWhenALaterStepFails() {
+        val root = dir(); rom(root, "Game (Disc 1).iso"); rom(root, "Game (Disc 2).iso")
+        val original = "Game (Disc 1).iso\nGame (Disc 2).iso\n"; Files.writeString(root.resolve("Game.m3u"), original)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Organizer, root, preset = FrontendPreset.DiscFolder, replacePlaylists = true)).items.single()
+        Files.createDirectory(root.resolve("Game")) // appears after the preview, so the second step must fail
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } }
+        assertEquals(original, Files.readString(root.resolve("Game.m3u")))
+        assertFalse(Files.exists(root.resolve("Game.m3u.mimir-old")))
+        assertTrue(Files.exists(root.resolve("Game (Disc 1).iso")))
+    }
     @Test fun patchWritesNewCopy() {
         val root = dir(); val source = Files.write(root.resolve("Game.gba"), byteArrayOf(1, 2, 3))
         val patch = Files.write(root.resolve("Hack.ips"), "PATCH".toByteArray() + byteArrayOf(0,0,1,0,1,9) + "EOF".toByteArray())

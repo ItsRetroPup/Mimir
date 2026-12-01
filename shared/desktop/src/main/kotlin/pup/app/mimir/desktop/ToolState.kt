@@ -39,6 +39,7 @@ internal class ToolState {
     var patch by mutableStateOf("")
     var format by mutableStateOf(RomArchiveFormat.Zip)
     var preset by mutableStateOf(FrontendPreset.Other)
+    var replacePlaylists by mutableStateOf(false)
     var system by mutableStateOf(ChdSystem.PlayStation1)
     var disc by mutableStateOf(ChdDiscType.Dvd)
     var nsz by mutableStateOf(NszOptions())
