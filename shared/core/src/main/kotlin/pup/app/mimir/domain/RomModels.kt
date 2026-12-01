@@ -206,6 +206,10 @@ sealed interface FileOperation {
     data class CreateDirectory(val relativePath: String) : FileOperation
     data class MoveFile(val sourcePath: String, val targetPath: String) : FileOperation
     data class WriteTextFile(val relativePath: String, val contents: String) : FileOperation
+    /** Sets an existing file aside under [backupPath] so something else can take its place. Undone by moving it back. */
+    data class RetireFile(val relativePath: String, val backupPath: String) : FileOperation
+    /** Deletes a file that [RetireFile] set aside, once everything else in the change has succeeded. */
+    data class DiscardFile(val relativePath: String) : FileOperation
     data class ZipFile(
         val sourcePath: String,
         val targetPath: String,

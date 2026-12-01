@@ -90,12 +90,15 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
         try {
             for (action in item.actions) {
                 token.check(); val target = SafeFiles.checked(Path.of(action.target))
-                require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "Target appeared after preview: $target" }
+                // "discard" removes the old playlist that was set aside earlier in this same job; everything else needs a free target.
+                if (action.kind == "discard") require(Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) { "The old playlist is no longer where it was set aside: $target" }
+                else require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "Target appeared after preview: $target" }
                 state.writeJournal(journal, completed + action.copy(kind = "pending:${action.kind}"))
                 when (action.kind) {
                     "mkdir" -> Files.createDirectory(target)
                     "move" -> Files.move(SafeFiles.checked(Path.of(action.source)), target)
                     "write" -> Files.writeString(target, action.text, StandardOpenOption.CREATE_NEW)
+                    "discard" -> Files.delete(target)
                     else -> error("Unknown organiser action")
                 }
                 completed += action; state.writeJournal(journal, completed)
@@ -105,7 +108,11 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
             val failures = mutableListOf<String>()
             completed.asReversed().forEach { action -> runCatching {
                 val target = Path.of(action.target)
-                if (action.kind == "move") Files.move(target, Path.of(action.source)) else Files.delete(target)
+                when (action.kind) {
+                    "move" -> Files.move(target, Path.of(action.source))
+                    "discard" -> Unit // only ever the last step, and it fails before deleting if something is wrong
+                    else -> Files.delete(target)
+                }
             }.onFailure { failures += action.target } }
             if (failures.isEmpty()) Files.deleteIfExists(journal)
             else throw IOException("${e.message}. Rollback incomplete: ${failures.joinToString()}. Recovery journal: $journal", e)
