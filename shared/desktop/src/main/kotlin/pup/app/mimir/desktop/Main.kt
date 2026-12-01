@@ -83,6 +83,10 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         var tool by remember { mutableStateOf(DesktopTool.Organizer) }
         val toolStates = remember { DesktopTool.entries.associateWith { ToolState() } }
         var page by remember { mutableStateOf("tool") }
+        // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
+        LaunchedEffect(prefs.romFolder) {
+            if (prefs.romFolder.isNotBlank()) toolStates.forEach { (t, state) -> if (t != DesktopTool.Patch && state.input.isBlank()) state.input = prefs.romFolder }
+        }
         var message by remember { mutableStateOf("") }
         var update by remember { mutableStateOf<AvailableUpdate?>(null) }
         val snackbar = remember { SnackbarHostState() }
@@ -97,10 +101,12 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
             if (prefs.checkUpdates) runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", prefs.skippedVersion) } }.onSuccess { update = it }
         }
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = colors.background) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            if (!prefs.onboarded) Box(Modifier.fillMaxSize().padding(padding)) {
+                OnboardingWizard(storage, prefs, dark, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
+            } else Row(Modifier.fillMaxSize().padding(padding)) {
                 Column(Modifier.width(232.dp).fillMaxHeight().background(colors.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.padding(12.dp, 12.dp, 12.dp, 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Memory, null, tint = colors.primary, modifier = Modifier.size(32.dp))
+                        Image(painterResource(if (dark) "images/mimir-light.png" else "images/mimir-dark.png"), "Mimir logo", Modifier.size(36.dp))
                         Spacer(Modifier.width(10.dp)); Text("Mimir", style = typography.headlineMedium)
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
