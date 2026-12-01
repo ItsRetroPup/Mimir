@@ -1,6 +1,14 @@
 package pup.app.mimir.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import pup.app.mimir.domain.info
+import pup.app.mimir.domain.layoutOrder
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -139,21 +147,61 @@ internal fun OrganizerOptions(
     enabled: Boolean,
 ) {
     PanelRule()
-    OptionRow(stringResource(R.string.organizer_frontend_target)) {
-        ChoiceRow(
-            options = FrontendPreset.entries,
-            selected = selectedPreset,
-            enabled = enabled,
-            label = { if (it == FrontendPreset.Other) stringResource(R.string.preset_other) else it.displayName },
-            onSelect = onPresetSelected,
-        )
-    }
+    LayoutChoices(selected = selectedPreset, enabled = enabled, onSelected = onPresetSelected)
     PanelRule()
     OptionRow(
         label = stringResource(R.string.organizer_scan_hidden),
         detail = stringResource(R.string.organizer_scan_hidden_detail),
     ) {
         Switch(checked = scanHiddenFolders, onCheckedChange = if (enabled) onScanHiddenFoldersChanged else null)
+    }
+}
+
+/**
+ * The organiser's layouts as a vertical list, one card each, with the same names, explanations and example
+ * file trees as the desktop app. A list rather than a row of buttons because the names are long and the
+ * setup column is narrow: side by side they were squeezed into a column of letters.
+ */
+@Composable
+private fun LayoutChoices(selected: FrontendPreset, enabled: Boolean, onSelected: (FrontendPreset) -> Unit) {
+    val palette = LocalMimirPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.organizer_layout_title), style = MaterialTheme.typography.titleSmall, color = palette.text)
+        Text(stringResource(R.string.organizer_layout_hint), style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+        layoutOrder.forEach { preset ->
+            val info = preset.info()
+            val isSelected = preset == selected
+            val shape = RoundedCornerShape(8.dp)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(if (isSelected) palette.panelRaised else palette.panel)
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) palette.edge else palette.gridLine, shape)
+                    .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton) { onSelected(preset) }
+                    .focusRing(shape)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RadioButton(selected = isSelected, onClick = null, enabled = enabled)
+                    Text(info.title, style = MaterialTheme.typography.titleSmall, color = palette.text)
+                }
+                Text(info.worksWith, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                Text(info.effect, style = MaterialTheme.typography.bodySmall, color = palette.text)
+                Text(
+                    info.tree,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.textMuted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(palette.fieldBottom)
+                        .padding(8.dp),
+                )
+            }
+        }
     }
 }
 
