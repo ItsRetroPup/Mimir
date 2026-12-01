@@ -29,6 +29,7 @@ import java.nio.file.*
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences, savePrefs: (Preferences) -> Unit, runtime: RuntimeBundle, storage: AppStorage, dropped: Path?, consumeDrop: () -> Unit,
     enqueue: (List<WorkItem>) -> Unit, notify: (String) -> Unit) {
@@ -57,13 +58,12 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify) PathField("Output folder · blank keeps outputs beside originals; Xbox uses an XISO subfolder", output, !scanning, { output = it; invalidate() }) {
             choosePath(true)?.let { output = it; invalidate() }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (tool == DesktopTool.Archive) Choice("Archive", format, RomArchiveFormat.entries, { it.displayName }, !scanning) { format = it; invalidate() }
             if (tool == DesktopTool.Organizer) Choice("Frontend", preset, FrontendPreset.entries, { it.displayName }, !scanning) { preset = it; invalidate() }
             if (tool == DesktopTool.Chd) {
                 Choice("Unlabelled folder", system, ChdSystem.entries, { it.displayName }, !scanning) { system = it; invalidate() }
                 Choice("PS2 mode", disc, ChdDiscType.entries, { it.displayName }, !scanning) { disc = it; invalidate() }
-                Choice("CPU", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { savePrefs(prefs.copy(cpuThreads = it)) }
             }
             if (tool == DesktopTool.Nsz) {
                 Choice("Mode", nsz.mode, listOf("block", "solid"), { if (it == "block") "Block (random access)" else "Solid (smaller)" }, !scanning) { nsz = nsz.copy(mode = it); invalidate() }
@@ -90,6 +90,17 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                     scanning = false
                 }
             }) { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (scanning) "Scanning…" else "Scan & preview") }
+        }
+        if (tool == DesktopTool.Chd) Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp)) {
+            FlowRow(Modifier.fillMaxWidth().padding(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("CPU use", style = MaterialTheme.typography.titleMedium)
+                Choice("Cores", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { savePrefs(prefs.copy(cpuThreads = it)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(prefs.lowPriority, { savePrefs(prefs.copy(lowPriority = it)) }); Spacer(Modifier.width(8.dp))
+                    Text("Low priority (macOS and Linux)", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("Fewer cores and low priority keep your computer responsive while CHDMan runs. Applies to the next job.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (tool == DesktopTool.Nsz || tool == DesktopTool.Create) Row(verticalAlignment = Alignment.CenterVertically) {
             if (tool == DesktopTool.Nsz) {

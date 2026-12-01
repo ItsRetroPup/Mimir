@@ -100,7 +100,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
             Row(Modifier.fillMaxSize().padding(padding)) {
                 Column(Modifier.width(232.dp).fillMaxHeight().background(colors.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.padding(12.dp, 12.dp, 12.dp, 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Memory, null, tint = colors.primary, modifier = Modifier.size(32.dp))
+                        Image(painterResource(if (dark) "images/mimir-light.png" else "images/mimir.png"), "Mimir logo", Modifier.size(36.dp))
                         Spacer(Modifier.width(10.dp)); Text("Mimir", style = typography.headlineMedium)
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
