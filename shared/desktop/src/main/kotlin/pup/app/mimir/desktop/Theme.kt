@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.*
@@ -100,3 +101,7 @@ internal fun mimirTypography(): Typography {
         labelLarge = t.labelLarge.rubik(), labelMedium = t.labelMedium.rubik().copy(fontSize = 13.sp), labelSmall = t.labelSmall.rubik().copy(fontSize = 12.sp),
     )
 }
+
+/** True when the colours currently in use are the dark ones (the theme can be forced, so this is not just the system setting). */
+@Composable
+internal fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f

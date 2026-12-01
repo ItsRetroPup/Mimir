@@ -159,4 +159,22 @@ class RomScannerTest {
         assertEquals(1, plan.changes.size)
         assertEquals("Grandia", plan.changes.single().title)
     }
+
+    @Test
+    fun discFolderLayoutMovesDiscsIntoAGameFolderAndWritesPlaylistBesideIt() {
+        val entries = listOf(
+            RomEntry("psx/Final Fantasy VII (Disc 1).chd", "Final Fantasy VII (Disc 1).chd"),
+            RomEntry("psx/Final Fantasy VII (Disc 2).chd", "Final Fantasy VII (Disc 2).chd"),
+        )
+
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(entries), FrontendPreset.DiscFolder)
+
+        assertTrue(plan.conflicts.isEmpty())
+        assertEquals("psx/Final Fantasy VII.m3u", plan.changes.single().detailPath)
+        assertEquals(FileOperation.CreateDirectory("psx/Final Fantasy VII"), plan.operations.first())
+        val moves = plan.operations.filterIsInstance<FileOperation.MoveFile>()
+        assertEquals(listOf("psx/Final Fantasy VII/Final Fantasy VII (Disc 1).chd", "psx/Final Fantasy VII/Final Fantasy VII (Disc 2).chd"), moves.map { it.targetPath })
+        val playlist = plan.operations.filterIsInstance<FileOperation.WriteTextFile>().single()
+        assertEquals("Final Fantasy VII/Final Fantasy VII (Disc 1).chd\nFinal Fantasy VII/Final Fantasy VII (Disc 2).chd", playlist.contents)
+    }
 }

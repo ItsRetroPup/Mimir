@@ -103,9 +103,9 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 }
             }
         }
+        if (tool == DesktopTool.Organizer) LayoutCards(preset, !scanning) { preset = it; invalidate() }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (tool == DesktopTool.Archive) Choice("Archive", format, RomArchiveFormat.entries, { it.displayName }, !scanning) { format = it; invalidate() }
-            if (tool == DesktopTool.Organizer) Choice("Frontend", preset, FrontendPreset.entries, { it.displayName }, !scanning) { preset = it; invalidate() }
             if (tool == DesktopTool.Chd) {
                 Choice("Assume system", system, ChdSystem.entries, { it.displayName }, !scanning) { system = it; invalidate() }
                 Choice("PS2 disc type", disc, ChdDiscType.entries, { it.displayName }, !scanning) { disc = it; invalidate() }

@@ -12,4 +12,6 @@ enum class FrontendPreset(
 ) {
     EsDe("ES-DE", FrontendLayout.FolderAsFile),
     Other("Other", FrontendLayout.PlaylistAtRootWithoutMoves),
+    /** The playlist sits in the system folder and the discs move into a folder named after the game. */
+    DiscFolder("Playlist and disc folder", FrontendLayout.PlaylistAtRootWithDiscFolder),
 }
