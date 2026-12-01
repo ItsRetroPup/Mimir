@@ -171,6 +171,8 @@
     <string name="vita_delete_shortcut">Delete shortcut for %1$s</string>
     <string name="action_quick_add">Quick add</string>
     <string name="organizer_frontend_target">Frontend target</string>
+    <string name="organizer_layout_title">Layout</string>
+    <string name="organizer_layout_hint">Choose how each multi-disc game ends up in your folder. The example shows a game with two discs.</string>
     <string name="preset_other">Other</string>
     <string name="organizer_scan_hidden">Scan hidden folders</string>
     <string name="organizer_scan_hidden_detail">Extract ROMs from .-prefixed folders into the system folder before organizing.</string>
