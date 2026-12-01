@@ -10,6 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,8 +60,8 @@ fun main() = application {
             onDispose { target.isActive = false }
         }
         MimirApp(storage, runtime, queue, dropped, { dropped = null })
-        if (closeDialog) AlertDialog(onDismissRequest = { closeDialog = false }, title = { Text("Work is still queued") },
-            text = { Text("Stay open to finish your jobs, or cancel the queue and exit after the current process has stopped.") },
+        if (closeDialog) AlertDialog(onDismissRequest = { }, title = { Text("Work is still queued") },
+            text = { Text("Stay open to let your jobs finish. Cancel and exit stops the running job and drops the waiting ones. Your original files are kept either way.") },
             confirmButton = { TextButton(onClick = { closeDialog = false }) { Text("Stay open") } },
             dismissButton = { TextButton(onClick = { queue.stopNow(); closeDialog = false; appScope.launch { withContext(Dispatchers.IO) { queue.cancelWaiting() }; exitWhenIdle = true } }) { Text("Cancel and exit") } })
     }
@@ -67,16 +71,8 @@ fun main() = application {
 private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQueue, dropped: Path?, consumeDrop: () -> Unit) {
     var prefs by remember { mutableStateOf(storage.loadPreferences()) }
     val dark = when (prefs.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    val colors = if (dark) darkColorScheme(primary = Ink, background = Navy, surface = Color(0xFF111934),
-        surfaceVariant = Color(0xFF18224A), onSurface = Color(0xFFE8EEFF), onSurfaceVariant = Color(0xFFB3BFE1), error = Color(0xFFFF7A7A))
-    else lightColorScheme(primary = Color(0xFF3550C8), background = Color(0xFFE6ECF8), surface = Color(0xFFF7F9FD),
-        surfaceVariant = Color(0xFFDDE5F5), onSurface = Color(0xFF0C1430), onSurfaceVariant = Color(0xFF475478))
-    val typography = Typography().let { it.copy(
-        displaySmall = it.displaySmall.copy(fontFamily = Rubik, fontWeight = FontWeight.Bold),
-        headlineMedium = it.headlineMedium.copy(fontFamily = Rubik, fontWeight = FontWeight.Bold),
-        titleLarge = it.titleLarge.copy(fontFamily = Rubik), titleMedium = it.titleMedium.copy(fontFamily = Rubik),
-        bodyLarge = it.bodyLarge.copy(fontFamily = Rubik), bodyMedium = it.bodyMedium.copy(fontFamily = Rubik),
-        bodySmall = it.bodySmall.copy(fontFamily = Rubik), labelLarge = it.labelLarge.copy(fontFamily = Rubik)) }
+    val colors = mimirColorScheme(dark)
+    val typography = mimirTypography()
     MaterialTheme(colorScheme = colors, typography = typography) {
         val scope = rememberCoroutineScope()
         val jobs by queue.jobs.collectAsState()
@@ -103,19 +99,33 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = colors.background) { padding ->
             if (!prefs.onboarded) Box(Modifier.fillMaxSize().padding(padding)) {
                 OnboardingWizard(storage, prefs, dark, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
-            } else Row(Modifier.fillMaxSize().padding(padding)) {
-                Column(Modifier.width(232.dp).fillMaxHeight().background(colors.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            } else {
+                // Everything a keyboard user needs: Ctrl/Cmd + 1..9 jumps to the tool at that position in the sidebar.
+                val navTools = DesktopTool.entries.filter { !it.inSwitchTools || it == DesktopTool.Nsz }
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                fun openTool(entry: DesktopTool) { if (!(entry == DesktopTool.Nsz && tool.inSwitchTools)) tool = entry; page = "tool" }
+                val saveEverywhere: (Preferences) -> Unit = { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }
+                BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // Give the content more room in a narrow window.
+                val sidebarWidth = if (maxWidth < 1000.dp) 200.dp else 232.dp
+                Row(Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { event ->
+                    val number = digitOf(event.key)
+                    if (event.type == KeyEventType.KeyDown && (event.isCtrlPressed || event.isMetaPressed) && number != null && number <= navTools.size) { openTool(navTools[number - 1]); true } else false
+                }) {
+                Column(Modifier.width(sidebarWidth).fillMaxHeight().background(colors.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.padding(12.dp, 12.dp, 12.dp, 24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(if (dark) "images/mimir-light.png" else "images/mimir-dark.png"), "Mimir logo", Modifier.size(36.dp))
                         Spacer(Modifier.width(10.dp)); Text("Mimir", style = typography.headlineMedium)
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DesktopTool.entries.forEach { entry ->
-                        if (entry.inSwitchTools && entry != DesktopTool.Nsz) return@forEach // shown as a tab inside Switch Tools
+                    navTools.forEach { entry ->
                         val isSwitch = entry == DesktopTool.Nsz
+                        val tint = entry.accentFor(dark)
                         NavigationDrawerItem(label = { Text(if (isSwitch) "Switch Tools" else entry.title, maxLines = 1) },
                             selected = page == "tool" && (if (isSwitch) tool.inSwitchTools else tool == entry),
-                            onClick = { if (!(isSwitch && tool.inSwitchTools)) tool = entry; page = "tool" }, icon = { Icon(entry.icon(), null, tint = if (dark) entry.accent() else colors.primary) },
+                            onClick = { openTool(entry) }, icon = { Icon(entry.icon(), null) },
+                            colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = tint.copy(alpha = 0.18f), selectedIconColor = tint, unselectedIconColor = tint, selectedTextColor = colors.onSurface),
                             shape = RoundedCornerShape(8.dp), modifier = Modifier.height(46.dp))
                     }
                     }
@@ -123,13 +133,14 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     NavigationDrawerItem(label = { Text("Queue & history") }, selected = page == "queue", onClick = { page = "queue" }, icon = { Icon(Icons.Outlined.PlaylistPlay, null) },
                         badge = { Text(jobs.count { it.status in setOf(JobStatus.Queued, JobStatus.Running) }.toString()) })
                     NavigationDrawerItem(label = { Text("Settings & licenses") }, selected = page == "settings", onClick = { page = "settings" }, icon = { Icon(Icons.Outlined.Settings, null) })
-                    Text("DESKTOP  ${Updates.VERSION}", style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+                    Text(Updates.VERSION, style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(12.dp))
                 }
+                ToolTheme(if (page == "tool") tool else null, dark) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     val active = jobs.firstOrNull { it.status == JobStatus.Running }
                     if (active != null) Surface(color = colors.surfaceVariant) {
-                        Column(Modifier.fillMaxWidth().clickable { page = "queue" }.padding(16.dp, 10.dp)) {
-                            Text("${active.item.title} · ${active.phase}", style = typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Show the queue") { page = "queue" }.padding(16.dp, 10.dp)) {
+                            Text("${active.item.title} · ${active.phase}${active.progress?.let { " · ${(it * 100).toInt()}%" }.orEmpty()}", style = typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(6.dp))
                             active.progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
                                 ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -137,14 +148,17 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
-                        "settings" -> SettingsScreen(storage, runtime, prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
+                        "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
                           if (tool.inSwitchTools) SwitchToolsTabs(tool) { tool = it }
-                          Box(Modifier.weight(1f)) { key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, runtime, storage, dropped, consumeDrop, { items ->
+                          Box(Modifier.weight(1f)) { key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, saveEverywhere, runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
                         }, ::notify) } }
                         }
                     }
+                }
+                }
+                }
                 }
             }
         }
@@ -153,4 +167,9 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
             confirmButton = { TextButton(onClick = { openUrl(available.url); update = null }) { Text("Download") } },
             dismissButton = { TextButton(onClick = { prefs = prefs.copy(skippedVersion = available.version); scope.launch(Dispatchers.IO) { storage.savePreferences(prefs) }; update = null }) { Text("Skip this version") } }) }
     }
+}
+
+private fun digitOf(key: Key): Int? = when (key) {
+    Key.One -> 1; Key.Two -> 2; Key.Three -> 3; Key.Four -> 4; Key.Five -> 5; Key.Six -> 6; Key.Seven -> 7; Key.Eight -> 8; Key.Nine -> 9
+    else -> null
 }

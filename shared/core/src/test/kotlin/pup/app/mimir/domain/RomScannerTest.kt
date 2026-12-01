@@ -159,4 +159,76 @@ class RomScannerTest {
         assertEquals(1, plan.changes.size)
         assertEquals("Grandia", plan.changes.single().title)
     }
+
+    @Test
+    fun discFolderLayoutMovesDiscsIntoAGameFolderAndWritesPlaylistBesideIt() {
+        val entries = listOf(
+            RomEntry("psx/Final Fantasy VII (Disc 1).chd", "Final Fantasy VII (Disc 1).chd"),
+            RomEntry("psx/Final Fantasy VII (Disc 2).chd", "Final Fantasy VII (Disc 2).chd"),
+        )
+
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(entries), FrontendPreset.DiscFolder)
+
+        assertTrue(plan.conflicts.isEmpty())
+        assertEquals("psx/Final Fantasy VII.m3u", plan.changes.single().detailPath)
+        assertEquals(FileOperation.CreateDirectory("psx/Final Fantasy VII"), plan.operations.first())
+        val moves = plan.operations.filterIsInstance<FileOperation.MoveFile>()
+        assertEquals(listOf("psx/Final Fantasy VII/Final Fantasy VII (Disc 1).chd", "psx/Final Fantasy VII/Final Fantasy VII (Disc 2).chd"), moves.map { it.targetPath })
+        val playlist = plan.operations.filterIsInstance<FileOperation.WriteTextFile>().single()
+        assertEquals("Final Fantasy VII/Final Fantasy VII (Disc 1).chd\nFinal Fantasy VII/Final Fantasy VII (Disc 2).chd", playlist.contents)
+    }
+
+    private fun ffvii(withPlaylist: String? = null): List<RomEntry> = buildList {
+        add(RomEntry("psx/Final Fantasy VII (Disc 1).chd", "Final Fantasy VII (Disc 1).chd"))
+        add(RomEntry("psx/Final Fantasy VII (Disc 2).chd", "Final Fantasy VII (Disc 2).chd"))
+        if (withPlaylist != null) add(RomEntry("psx/Final Fantasy VII.m3u", "Final Fantasy VII.m3u"))
+    }
+    private val beside = "Final Fantasy VII (Disc 1).chd\nFinal Fantasy VII (Disc 2).chd\n"
+
+    @Test
+    fun existingPlaylistIsLeftAloneUnlessReplacingIsRequested() {
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(ffvii(beside)), FrontendPreset.DiscFolder) { beside }
+
+        assertTrue(plan.changes.isEmpty())
+        assertTrue(plan.conflicts.single().contains("already exists"))
+    }
+
+    @Test
+    fun replacingAnExistingPlaylistSetsItAsideFirstAndRemovesItLast() {
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(ffvii(beside)), FrontendPreset.DiscFolder, replaceExistingPlaylists = true) { beside }
+
+        assertTrue(plan.conflicts.isEmpty())
+        val ops = plan.operations
+        assertEquals(FileOperation.RetireFile("psx/Final Fantasy VII.m3u", "psx/Final Fantasy VII.m3u.mimir-old"), ops.first())
+        assertEquals(FileOperation.DiscardFile("psx/Final Fantasy VII.m3u.mimir-old"), ops.last())
+        assertTrue(ops[ops.size - 2] is FileOperation.WriteTextFile)
+        assertTrue(plan.changes.single().sourceFiles.contains("psx/Final Fantasy VII.m3u"))
+    }
+
+    @Test
+    fun folderAsFileReplacementFreesTheNameBeforeCreatingTheFolder() {
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(ffvii(beside)), FrontendPreset.EsDe, replaceExistingPlaylists = true) { beside }
+
+        assertTrue(plan.conflicts.isEmpty())
+        assertTrue(plan.operations[0] is FileOperation.RetireFile)
+        assertEquals(FileOperation.CreateDirectory("psx/Final Fantasy VII.m3u"), plan.operations[1])
+        assertEquals("psx/Final Fantasy VII.m3u/Final Fantasy VII.m3u", plan.operations.filterIsInstance<FileOperation.WriteTextFile>().single().relativePath)
+    }
+
+    @Test
+    fun aPlaylistThatListsOtherFilesIsNeverReplaced() {
+        val custom = beside + "Bonus Disc.chd\n"
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(ffvii(custom)), FrontendPreset.DiscFolder, replaceExistingPlaylists = true) { custom }
+
+        assertTrue(plan.changes.isEmpty())
+        assertTrue(plan.conflicts.single().contains("left alone"))
+    }
+
+    @Test
+    fun layoutWithoutMovesHasNothingToReplace() {
+        val plan = ChangePlanner.buildPlan(RomScanner.scan(ffvii(beside)), FrontendPreset.Other, replaceExistingPlaylists = true) { beside }
+
+        assertTrue(plan.changes.isEmpty())
+        assertTrue(plan.operations.none { it is FileOperation.RetireFile })
+    }
 }

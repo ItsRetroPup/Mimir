@@ -96,6 +96,8 @@ data class ScanOptions(
     val deleteSource: Boolean = false,
     val patch: Path? = null,
     val nsz: NszOptions = NszOptions(),
+    /** Organiser: also reorganise games that already have a playlist beside their discs. */
+    val replacePlaylists: Boolean = false,
 )
 class WorkStopped : RuntimeException("Stopped by user. Originals were kept.")
 class StopToken {

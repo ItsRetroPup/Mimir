@@ -1,7 +1,20 @@
 package pup.app.mimir.domain
 
 object ChangePlanner {
-    fun buildPlan(scanResult: ScanResult, preset: FrontendPreset): OperationPlan {
+    /** Suffix of the temporary name an old playlist gets while its game is reorganised. */
+    const val RETIRED_SUFFIX = ".mimir-old"
+
+    /**
+     * @param replaceExistingPlaylists also reorganise games that already have a playlist next to their discs.
+     *  Only a playlist that lists exactly that game's discs is replaced; any other is left alone with a notice.
+     * @param readPlaylist returns the text of the file at a relative path, or null if it cannot be read.
+     */
+    fun buildPlan(
+        scanResult: ScanResult,
+        preset: FrontendPreset,
+        replaceExistingPlaylists: Boolean = false,
+        readPlaylist: (String) -> String? = { null },
+    ): OperationPlan {
         val operations = mutableListOf<FileOperation>()
         val changes = mutableListOf<PlannedChange>()
         val conflicts = mutableListOf<String>()
@@ -21,10 +34,24 @@ object ChangePlanner {
                 }
             }
 
+            // A game that already has its playlist: replace it only when asked, and only when it is one Mimir understands.
+            val oldPlaylist = RelativePaths.join(discSet.parentPath, "${discSet.title}.m3u")
+            val backup = oldPlaylist + RETIRED_SUFFIX
+            var replacing = false
+            if (replaceExistingPlaylists && oldPlaylist in existingPaths && plan.playlistPath != null && plan.moves.isNotEmpty()) {
+                if (playlistListsExactly(readPlaylist(oldPlaylist), discSet)) {
+                    replacing = true
+                } else {
+                    conflicts += "Skipped ${discSet.title}: its playlist lists other files, so it was left alone."
+                    return@forEach
+                }
+            }
+
             val discSetConflicts = mutableListOf<String>()
-            val allTargets = plan.createdDirectories + plan.createdFiles
+            val allTargets = plan.createdDirectories + plan.createdFiles + listOfNotNull(backup.takeIf { replacing })
             allTargets.forEach { path ->
-                if (path in existingPaths || !reservedPaths.add(path)) {
+                val isTheReplacedPlaylist = replacing && path == oldPlaylist
+                if ((path in existingPaths && !isTheReplacedPlaylist) || !reservedPaths.add(path)) {
                     discSetConflicts += "Skipped ${discSet.title}: target already exists: $path"
                 }
             }
@@ -35,16 +62,20 @@ object ChangePlanner {
             }
 
             val changeOperations = buildList {
+                // The old playlist steps aside first, because its name is wanted by the new playlist or the new folder.
+                if (replacing) add(FileOperation.RetireFile(oldPlaylist, backup))
                 addAll(plan.createdDirectories.map(FileOperation::CreateDirectory))
                 addAll(plan.moves.map { FileOperation.MoveFile(it.first, it.second) })
                 if (plan.playlistPath != null) {
                     add(FileOperation.WriteTextFile(plan.playlistPath, plan.playlistContents.orEmpty()))
                 }
+                // Only once everything else worked is the old playlist removed for good.
+                if (replacing) add(FileOperation.DiscardFile(backup))
             }
             operations += changeOperations
             changes += PlannedChange(
                 title = discSet.title,
-                sourceFiles = discSet.entries.map { it.relativePath },
+                sourceFiles = discSet.entries.map { it.relativePath } + listOfNotNull(oldPlaylist.takeIf { replacing }),
                 targetFiles = plan.targetFiles,
                 detailLabel = if (plan.playlistPath == null) "Disc folder" else "Playlist",
                 detailPath = plan.playlistPath ?: plan.createdDirectories.single(),
@@ -59,6 +90,14 @@ object ChangePlanner {
             operations = operations,
             conflicts = conflicts.distinct(),
         )
+    }
+
+    /** True when the playlist text names exactly the discs of this game (comments and blank lines ignored). */
+    private fun playlistListsExactly(contents: String?, discSet: DiscGameSet): Boolean {
+        if (contents == null) return false
+        val expected = discSet.entries.map { it.fileName }.filterNot { it.hasExtension("bin") }.toSet()
+        val actual = contents.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+        return expected.isNotEmpty() && actual == expected
     }
 
     private fun buildFolderAsFilePlan(discSet: DiscGameSet): InternalPlan {

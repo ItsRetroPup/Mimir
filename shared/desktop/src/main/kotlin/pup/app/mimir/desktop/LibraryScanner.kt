@@ -33,13 +33,18 @@ class LibraryScanner {
             .associateWith { token.check(); runCatching { descriptorTracks(it) } }
         val trackReferences = descriptorCache.values.mapNotNull { it.getOrNull() }.flatten().groupingBy { it.toString().lowercase() }.eachCount()
         if (options.tool == DesktopTool.Organizer) {
-            val plan = ChangePlanner.buildPlan(RomScanner.scan(entries), options.preset)
+            val plan = ChangePlanner.buildPlan(RomScanner.scan(entries), options.preset, options.replacePlaylists) { relative ->
+                // Playlists are tiny; anything big is not one, so it is treated as unreadable (and left alone).
+                runCatching { SafeFiles.inside(root, relative).takeIf { Files.size(it) <= 1_000_000 }?.let { Files.readString(it) } }.getOrNull()
+            }
             val items = plan.changes.mapNotNull { change ->
                 try {
                 val actions = change.operations.map { op -> when (op) {
                     is FileOperation.CreateDirectory -> Action("mkdir", target = SafeFiles.inside(root, op.relativePath).toString())
                     is FileOperation.MoveFile -> Action("move", SafeFiles.inside(root, op.sourcePath).toString(), SafeFiles.inside(root, op.targetPath).toString())
                     is FileOperation.WriteTextFile -> Action("write", target = SafeFiles.inside(root, op.relativePath).toString(), text = op.contents)
+                    is FileOperation.RetireFile -> Action("move", SafeFiles.inside(root, op.relativePath).toString(), SafeFiles.inside(root, op.backupPath).toString())
+                    is FileOperation.DiscardFile -> Action("discard", target = SafeFiles.inside(root, op.relativePath).toString())
                     else -> error("Unsupported organiser operation")
                 } }
                 val sources = change.sourceFiles.map { SafeFiles.inside(root, it) }.toMutableSet()
@@ -60,7 +65,7 @@ class LibraryScanner {
                     }
                     sources.addAll(tracks)
                 }
-                val allActions = actions.filter { it.kind != "write" } + extraMoves + actions.filter { it.kind == "write" }
+                val allActions = actions.filter { it.kind != "write" && it.kind != "discard" } + extraMoves + actions.filter { it.kind == "write" } + actions.filter { it.kind == "discard" }
                 WorkItem(tool = options.tool, title = change.title, source = root.toString(), target = SafeFiles.inside(root, change.detailPath).toString(),
                     stamps = sources.associate { it.toString() to SafeFiles.stamp(it) }, actions = allActions)
                 } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${change.title}: ${e.message}"; null }

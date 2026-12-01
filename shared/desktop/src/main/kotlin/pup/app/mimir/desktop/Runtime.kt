@@ -36,18 +36,18 @@ class RuntimeBundle(root: Path = defaultRoot()) {
     }
     fun availability(tool: DesktopTool): String? {
         val missing = required(tool).filterNot { Files.isRegularFile(it) }
-        return if (missing.isEmpty()) null else "${tool.title} backend is missing for ${platform()}. Prepare the runtime bundle; see docs/BUILDING.md."
+        return if (missing.isEmpty()) null else "${tool.title} can't run: part of it is missing from this copy of Mimir. Reinstall Mimir, or download the latest version."
     }
     fun validate(tool: DesktopTool, token: StopToken) {
         require(availability(tool) == null) { availability(tool).orEmpty() }
         if (required(tool).isEmpty()) return
         val manifestPath = root.resolve("manifest.json")
-        require(Files.isRegularFile(manifestPath)) { "Runtime manifest is missing. Rebuild the runtime bundle." }
+        require(Files.isRegularFile(manifestPath)) { "Mimir's bundled tools are incomplete. Reinstall Mimir, or download the latest version." }
         val manifest = Json.decodeFromString<RuntimeManifest>(Files.readString(manifestPath))
-        require(manifest.schema == 1 && manifest.platform == platform()) { "Runtime bundle does not match this platform." }
+        require(manifest.schema == 1 && manifest.platform == platform()) { "This copy of Mimir was built for a different kind of computer. Download the version for yours." }
         for ((relative, hash) in manifest.files) {
             token.check(); val path = SafeFiles.inside(root, relative)
-            require(SafeFiles.digest(path, token) == hash) { "Runtime integrity check failed: $relative" }
+            require(SafeFiles.digest(path, token) == hash) { "A bundled tool failed its safety check ($relative). Reinstall Mimir to restore it." }
         }
         require(required(tool).all { root.relativize(it).toString().replace('\\', '/') in manifest.files }) { "Runtime manifest does not cover this converter." }
     }
