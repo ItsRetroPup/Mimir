@@ -13,6 +13,14 @@ import java.nio.file.Path
  * what a string means (a file path on desktop).
  */
 interface RomStore {
+    /**
+     * A real file on this computer for [path], for converters that need an ordinary file. Desktop: the
+     * file itself, after a safety check that it does not pass through a symbolic link. Android will
+     * copy the document into its cache and return the copy.
+     */
+    fun localPath(path: String): Path
+    /** Make a private scratch folder next to [target] (or wherever suits the platform) for one job's temporary files. */
+    fun createWorkspace(target: String): Path
     /** Size, modified time and identity of a file; fails if it is missing or not a regular file. */
     fun stamp(path: String): Stamp
     /** Fails with a clear message if any file changed since [stamps] was taken. */

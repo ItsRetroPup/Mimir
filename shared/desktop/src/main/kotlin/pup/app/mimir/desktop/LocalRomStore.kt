@@ -6,6 +6,12 @@ import java.nio.file.*
 /** The desktop [RomStore]: the ROM folder is an ordinary folder, and every path goes through the symlink checks in [SafeFiles]. */
 class LocalRomStore : RomStore {
     private fun path(value: String) = SafeFiles.checked(Path.of(value))
+    override fun localPath(path: String): Path = path(path)
+    override fun createWorkspace(target: String): Path {
+        val parent = path(target).parent
+        Files.createDirectories(parent)
+        return Files.createTempDirectory(parent, ".mimir-")
+    }
     override fun stamp(path: String) = SafeFiles.stamp(Path.of(path))
     override fun recheck(stamps: Map<String, Stamp>) = SafeFiles.recheck(stamps)
     override fun exists(path: String) = Files.exists(path(path), LinkOption.NOFOLLOW_LINKS)
