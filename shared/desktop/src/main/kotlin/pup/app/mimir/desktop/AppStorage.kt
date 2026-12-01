@@ -8,7 +8,9 @@ import java.nio.file.*
 
 @Serializable
 data class Preferences(val theme: String = "system", val skippedVersion: String = "", val checkUpdates: Boolean = true,
-    /** 0 = let converters use every core. */ val cpuThreads: Int = 0, val lowPriority: Boolean = false)
+    /** 0 = let converters use every core. */ val cpuThreads: Int = 0, val lowPriority: Boolean = false,
+    /** False until the first-run wizard has been finished or skipped. */ val onboarded: Boolean = false,
+    /** Where the user keeps their ROMs; pre-fills the folder field of every tool. */ val romFolder: String = "")
 
 @Serializable
 data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)
