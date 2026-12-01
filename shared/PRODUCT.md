@@ -17,4 +17,4 @@ Preview and confirm file changes. Keep originals by default. Verify outputs befo
 
 ## Implementation boundaries
 
-Independent Kotlin/Compose Desktop repository; Android source remains untouched. Reuse tested Kotlin domain logic with provenance. Bundle runtime dependencies per target. Release requires signed Windows installers, signed/notarized macOS packages, source/license artifacts, and installed conversion checks on each target.
+Kotlin/Compose Desktop is the main Mimir codebase. Its domain logic, job queue and screens are being shared with the Android app in stages (see the roadmap, phase 0), and the Android app stays shippable until the shared version matches it. Reuse tested Kotlin domain logic with provenance. Bundle runtime dependencies per target. Release requires signed Windows installers, signed/notarized macOS packages, source/license artifacts, and installed conversion checks on each target.
