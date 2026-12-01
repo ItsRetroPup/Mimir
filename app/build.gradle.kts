@@ -63,10 +63,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
@@ -87,6 +83,13 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             merges += setOf("META-INF/LICENSE.txt", "META-INF/NOTICE.txt")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // Same target the old kotlinOptions block set; that block is an error from Kotlin 2.2.
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
