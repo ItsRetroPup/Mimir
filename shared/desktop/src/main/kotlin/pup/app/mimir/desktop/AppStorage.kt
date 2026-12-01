@@ -19,7 +19,7 @@ data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)
 @Serializable
 data class StatsFile(val sinceMillis: Long, val tools: Map<String, ToolStatFile> = emptyMap())
 
-class AppStorage(val directory: Path = defaultDirectory()) : JobStore {
+class AppStorage(val directory: Path = defaultDirectory()) : JobStore, EngineHost {
     companion object {
         fun defaultDirectory(): Path {
             val os = System.getProperty("os.name").lowercase()
@@ -34,7 +34,9 @@ class AppStorage(val directory: Path = defaultDirectory()) : JobStore {
     /** Set when the job history could not be read and was moved aside; the UI tells the user. */
     @Volatile var corruptHistory: Path? = null
         private set
-    val keys: Path get() = directory.resolve("keys/prod.keys")
+    override val keys: Path get() = directory.resolve("keys/prod.keys")
+    override val journalDirectory: Path get() = directory
+    override fun cpuLimit(): CpuLimit = CpuLimit.from(loadPreferences())
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     init { SafeFiles.privateDirectory(SafeFiles.checked(directory)) }
     @Synchronized private fun write(path: Path, contents: String) {
@@ -67,7 +69,7 @@ class AppStorage(val directory: Path = defaultDirectory()) : JobStore {
     override fun saveStats(stats: UsageStats) = write(directory.resolve("stats.json"),
         json.encodeToString(StatsFile(stats.sinceMillis, stats.tools.mapValues { ToolStatFile(it.value.games, it.value.spaceSavedBytes) })))
     override fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
-    fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))
+    override fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))
     fun recoveryJournals(): List<Path> = Files.list(directory).use { it.filter { p -> p.fileName.toString().startsWith("organiser-") }.toList() }
     fun loadPreferences(): Preferences = runCatching { json.decodeFromString<Preferences>(Files.readString(directory.resolve("preferences.json"))) }.getOrDefault(Preferences())
     fun savePreferences(prefs: Preferences) = write(directory.resolve("preferences.json"), json.encodeToString(prefs))
