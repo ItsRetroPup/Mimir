@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 import org.junit.Assert.*
 import org.junit.Test
 

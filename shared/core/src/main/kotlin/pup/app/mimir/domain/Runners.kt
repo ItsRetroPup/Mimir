@@ -1,6 +1,5 @@
-package pup.app.mimir.desktop
+package pup.app.mimir.domain
 
-import pup.app.mimir.domain.*
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import kotlinx.serialization.json.*
@@ -19,7 +18,7 @@ class JobContext(
     val temp: Path,
     val workspace: Path,
     val token: StopToken,
-    val runtime: RuntimeBundle,
+    val runtime: ToolLocator,
     val keys: Path,
     val processes: ProcessRunner,
     val progress: (Float?, String) -> Unit,
@@ -59,7 +58,7 @@ private fun runRvz(ctx: JobContext) = with(ctx) {
     progress(null, "Verifying RVZ")
     val restored = workspace.resolve("verification.iso")
     processes.run(listOf(exe, "convert", "-i", temp.toString(), "-o", restored.toString(), "-f", "iso"), workspace, token, progress)
-    require(SafeFiles.digest(source, token) == SafeFiles.digest(restored, token)) { "RVZ round-trip verification failed. Original kept." }
+    require(Hashing.digest(source, token) == Hashing.digest(restored, token)) { "RVZ round-trip verification failed. Original kept." }
 }
 
 private fun runZcci(ctx: JobContext) = with(ctx) {
@@ -71,7 +70,7 @@ private fun runZcci(ctx: JobContext) = with(ctx) {
     val verifyDir = Files.createDirectory(workspace.resolve("verify"))
     processes.run(listOf(exe, "-x", temp.toString(), "-o", verifyDir.toString()), workspace, token, progress)
     val restored = Files.list(verifyDir).use { it.filter { p -> Files.isRegularFile(p) }.toList().single() }
-    require(SafeFiles.digest(source, token) == SafeFiles.digest(restored, token)) { "ZCCI round-trip verification failed. Original kept." }
+    require(Hashing.digest(source, token) == Hashing.digest(restored, token)) { "ZCCI round-trip verification failed. Original kept." }
 }
 
 private fun runSwitch(ctx: JobContext) = with(ctx) {
@@ -97,7 +96,7 @@ private fun runCreate(ctx: JobContext) = with(ctx) {
 }
 
 /** Run the bundled Python worker for one request and require it to report "verified". */
-internal fun runNszWorker(runtime: RuntimeBundle, processes: ProcessRunner, request: String, directory: Path, token: StopToken, progress: (Float?, String) -> Unit) {
+fun runNszWorker(runtime: ToolLocator, processes: ProcessRunner, request: String, directory: Path, token: StopToken, progress: (Float?, String) -> Unit) {
     val result = processes.run(listOf(runtime.python().toString(), "-I", "-B", runtime.root.resolve("worker/nsz_worker.py").toString()), directory, token, progress,
         mapOf("PYTHONNOUSERSITE" to "1"), request)
     require(result.lineSequence().any { line -> runCatching { Json.parseToJsonElement(line).jsonObject["verified"]?.jsonPrimitive?.boolean == true }.getOrDefault(false) }) { "Switch converter did not confirm verification." }
@@ -108,27 +107,27 @@ private fun archive(item: WorkItem, source: Path, temp: Path, token: StopToken, 
         SevenZOutputFile(temp.toFile()).use { zip ->
             zip.putArchiveEntry(zip.createArchiveEntry(source.toFile(), source.fileName.toString()))
             Files.newInputStream(source).use { input ->
-                SafeFiles.copy(input, object : OutputStream() { override fun write(b: Int) = zip.write(b); override fun write(b: ByteArray, off: Int, len: Int) = zip.write(b, off, len) }, token) { n -> progress(n.toFloat() / Files.size(source), "Archiving") }
+                Hashing.copy(input, object : OutputStream() { override fun write(b: Int) = zip.write(b); override fun write(b: ByteArray, off: Int, len: Int) = zip.write(b, off, len) }, token) { n -> progress(n.toFloat() / Files.size(source), "Archiving") }
             }; zip.closeArchiveEntry()
         }
         progress(null, "Verifying archive")
         SevenZFile.builder().setFile(temp.toFile()).get().use { zip ->
             val entry = requireNotNull(zip.nextEntry) { "Archive is empty." }
             require(entry.name == source.fileName.toString() && entry.size == Files.size(source)) { "Archive metadata mismatch." }
-            val hash = SafeFiles.digest(object : InputStream() { override fun read() = zip.read(); override fun read(b: ByteArray, off: Int, len: Int) = zip.read(b, off, len) }, token)
-            require(hash == SafeFiles.digest(source, token) && zip.nextEntry == null) { "Archive verification failed." }
+            val hash = Hashing.digest(object : InputStream() { override fun read() = zip.read(); override fun read(b: ByteArray, off: Int, len: Int) = zip.read(b, off, len) }, token)
+            require(hash == Hashing.digest(source, token) && zip.nextEntry == null) { "Archive verification failed." }
         }
     } else {
         ZipOutputStream(Files.newOutputStream(temp, StandardOpenOption.CREATE_NEW)).use { zip ->
             zip.putNextEntry(ZipEntry(source.fileName.toString()))
-            Files.newInputStream(source).use { SafeFiles.copy(it, zip, token) { n -> progress(n.toFloat() / Files.size(source), "Archiving") } }
+            Files.newInputStream(source).use { Hashing.copy(it, zip, token) { n -> progress(n.toFloat() / Files.size(source), "Archiving") } }
             zip.closeEntry()
         }
         progress(null, "Verifying archive")
         ZipFile(temp.toFile()).use { zip ->
             val entry = zip.entries().toList().single()
             require(entry.name == source.fileName.toString() && entry.size == Files.size(source)) { "Archive metadata mismatch." }
-            require(zip.getInputStream(entry).use { SafeFiles.digest(it, token) } == SafeFiles.digest(source, token)) { "Archive verification failed." }
+            require(zip.getInputStream(entry).use { Hashing.digest(it, token) } == Hashing.digest(source, token)) { "Archive verification failed." }
         }
     }
 }
