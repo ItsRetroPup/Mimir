@@ -42,17 +42,9 @@ object SafeFiles {
     fun recheck(stamps: Map<String, Stamp>) {
         stamps.forEach { (path, expected) -> require(stamp(Path.of(path)) == expected) { "File changed since preview: $path. Scan again." } }
     }
-    fun digest(path: Path, token: StopToken): String = Files.newInputStream(checked(path)).use { digest(it, token) }
-    fun digest(input: InputStream, token: StopToken): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(1024 * 1024)
-        while (true) { token.check(); val n = input.read(buffer); if (n < 0) break; md.update(buffer, 0, n) }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
-    fun copy(input: InputStream, output: OutputStream, token: StopToken, onBytes: (Long) -> Unit = {}) {
-        val buffer = ByteArray(1024 * 1024); var total = 0L
-        while (true) { token.check(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n); total += n; onBytes(total) }
-    }
+    fun digest(path: Path, token: StopToken): String = Hashing.digest(checked(path), token)
+    fun digest(input: InputStream, token: StopToken): String = Hashing.digest(input, token)
+    fun copy(input: InputStream, output: OutputStream, token: StopToken, onBytes: (Long) -> Unit = {}) = Hashing.copy(input, output, token, onBytes)
     fun force(path: Path) { java.nio.channels.FileChannel.open(path, StandardOpenOption.WRITE).use { it.force(true) } }
     /** Never replace an unreviewed target. Keep a recoverable backup during an explicit overwrite. */
     fun publish(temp: Path, target: Path, expected: Stamp?, token: StopToken) {
@@ -80,9 +72,3 @@ object SafeFiles {
     }
 }
 
-class LocalImage(private val file: RandomAccessFile) : pup.app.mimir.domain.ImageReader {
-    override fun readFully(position: Long, buffer: ByteArray, offset: Int, length: Int) {
-        require(position >= 0 && position <= file.length() - length) { "Image is truncated or corrupt." }
-        file.seek(position); file.readFully(buffer, offset, length)
-    }
-}
