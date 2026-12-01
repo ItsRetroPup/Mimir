@@ -2,6 +2,7 @@ package pup.app.mimir.desktop
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,6 +70,7 @@ internal fun RomFolderField(value: String, change: (String) -> Unit) {
 }
 
 /** Shown on first launch. Everything here can be changed later in Settings, so every step can be skipped. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OnboardingWizard(storage: AppStorage, prefs: Preferences, dark: Boolean, save: (Preferences) -> Unit, notify: (String) -> Unit) {
     var step by remember { mutableStateOf(0) }
@@ -87,6 +89,17 @@ internal fun OnboardingWizard(storage: AppStorage, prefs: Preferences, dark: Boo
                 0 -> {
                     Text("Let's set up your library", style = MaterialTheme.typography.titleLarge)
                     Text("Mimir organises, compresses and checks your game library. Three quick things to set up, and you can skip any of them. All of them can be changed later in Settings.")
+                    Text("Here's what Mimir can do for you:", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DesktopTool.entries.filter { !it.inSwitchTools || it == DesktopTool.Nsz }.forEach { entry ->
+                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Row(Modifier.padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(entry.icon(), null, Modifier.size(18.dp), tint = entry.accentFor(dark))
+                                    Text(if (entry == DesktopTool.Nsz) "Switch Tools" else entry.title, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
                 }
                 1 -> {
                     Text("Switch keys", style = MaterialTheme.typography.titleLarge)
