@@ -78,7 +78,7 @@ internal fun OnboardingWizard(storage: AppStorage, prefs: Preferences, dark: Boo
     Column(Modifier.fillMaxSize().padding(40.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Image(painterResource(if (dark) "images/mimir-light.png" else "images/mimir.png"), "Mimir logo", Modifier.size(48.dp))
+                Image(painterResource(if (dark) "images/mimir-light.png" else "images/mimir-dark.png"), "Mimir logo", Modifier.size(48.dp))
                 Text("Welcome to Mimir", style = MaterialTheme.typography.headlineMedium)
             }
             LinearProgressIndicator(progress = { (step + 1f) / (last + 1) }, modifier = Modifier.fillMaxWidth())
