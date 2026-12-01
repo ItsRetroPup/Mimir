@@ -10,7 +10,10 @@ Multi-disc organisation, ZIP/7z archiving, CHD, Dolphin RVZ, Azahar ZCCI, both N
 
 ## Product commitments
 
-Preview and confirm file changes. Keep originals by default. Verify outputs before optional source deletion. Preserve frontend-compatible naming rules. Offer one serial queue, cancellation, durable reports, and space-saving totals. No accounts, telemetry, cloud dependency, device transfers, emulator launching, or persistent library catalogue.
+Preview and confirm file changes. Keep originals by default. Verify outputs before optional source deletion. Preserve frontend-compatible naming rules. Offer one serial queue, cancellation, durable reports, and space-saving totals. No telemetry, device transfers, emulator launching, or persistent library catalogue. No accounts or cloud dependency, with two deliberate exceptions the user must switch on themselves:
+
+- **RetroAchievements lookup:** an opt-in check that sends ROM hashes to RetroAchievements using the user's own API key, kept in private storage. Everything else works offline.
+- **Hash cache:** a small cache of file hashes (keyed by path, size and modified time) so unchanged files are not re-read. It is rebuilt from the files at any time and is not a catalogue of the user's games. The library screen scans live.
 
 ## Implementation boundaries
 
