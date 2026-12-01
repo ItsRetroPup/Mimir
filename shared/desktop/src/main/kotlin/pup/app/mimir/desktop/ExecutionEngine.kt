@@ -8,21 +8,20 @@ import java.io.*
 import java.nio.file.*
 import java.util.zip.*
 
-class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobExecutor {
+class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage, private val store: RomStore = LocalRomStore()) : JobExecutor {
     override fun availability(tool: DesktopTool): String? = runtime.availability(tool)
     private val processes = ProcessRunner()
     override fun execute(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit): Long {
-        SafeFiles.recheck(item.stamps); token.check()
+        store.recheck(item.stamps); token.check()
         if (item.tool == DesktopTool.Organizer) { organise(item, token); return 0 }
         if (item.tool == DesktopTool.Extract) { extractSwitch(item, token, progress); return 0 }
         if (item.tool == DesktopTool.Verify) { verifySwitch(item, token, progress); return 0 }
         runtime.validate(item.tool, token)
         val source = SafeFiles.checked(Path.of(item.source)); val target = SafeFiles.checked(Path.of(item.target))
         require(source != target) { "Output must differ from the source. Choose another output folder." }
-        Files.createDirectories(target.parent)
         val expectedTarget = if (item.overwrite) item.targetStamp else null
-        require(!Files.exists(target) || expectedTarget != null) { "Output already exists: $target. Scan again and confirm overwrite." }
-        val available = Files.getFileStore(target.parent).usableSpace
+        require(!store.exists(target.toString()) || expectedTarget != null) { "Output already exists: $target. Scan again and confirm overwrite." }
+        val available = store.freeSpace(target.toString())
         val reserve = item.workspaceBytes
         require(available >= reserve) { "Not enough free space at ${target.parent}. Allow at least $reserve bytes for output and verification." }
         val workspace = Files.createTempDirectory(target.parent, ".mimir-")
@@ -31,14 +30,14 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobEx
             progress(null, "Converting")
             ToolRunners.forTool(item.tool).run(JobContext(item, source, temp, workspace, token, runtime, state.keys, processes, progress, CpuLimit.from(state.loadPreferences())))
             require(Files.isRegularFile(temp) && Files.size(temp) > 0) { "Converter did not create a valid output file." }
-            token.check(); SafeFiles.recheck(item.stamps)
+            token.check(); store.recheck(item.stamps)
             val bytes = Files.size(temp)
             progress(null, "Publishing verified output")
-            SafeFiles.publish(temp, target, expectedTarget, token)
+            store.publish(temp, target.toString(), expectedTarget, token)
             if (item.deleteSource && item.tool != DesktopTool.Patch) {
                 // Check again before deleting; an external change must never be discarded.
-                SafeFiles.recheck(item.stamps)
-                item.stamps.keys.forEach { token.check(); Files.delete(SafeFiles.checked(Path.of(it))) }
+                store.recheck(item.stamps)
+                item.stamps.keys.forEach { token.check(); store.delete(it) }
             }
             progress(1f, "Complete")
             return bytes
@@ -57,16 +56,15 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobEx
             put("protocol", 1); put("direction", "verify"); put("source", source.toString()); put("keys", state.keys.toString())
         }.toString()
         runNszWorker(runtime, processes, request, source.parent, token, progress)
-        SafeFiles.recheck(item.stamps) // the file must not have changed while it was being checked
+        store.recheck(item.stamps) // the file must not have changed while it was being checked
         progress(1f, "Complete")
     }
     /** Unpack into a private work folder, then move the finished folder into place in one step. */
     private fun extractSwitch(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit) {
         runtime.validate(item.tool, token)
         val source = SafeFiles.checked(Path.of(item.source)); val target = SafeFiles.checked(Path.of(item.target))
-        require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "The folder $target already exists. Nothing was overwritten." }
-        Files.createDirectories(target.parent)
-        require(Files.getFileStore(target.parent).usableSpace >= item.workspaceBytes) { "Not enough free space at ${target.parent}. Allow at least ${item.workspaceBytes} bytes." }
+        require(!store.exists(target.toString())) { "The folder $target already exists. Nothing was overwritten." }
+        require(store.freeSpace(target.toString()) >= item.workspaceBytes) { "Not enough free space at ${target.parent}. Allow at least ${item.workspaceBytes} bytes." }
         val workspace = Files.createTempDirectory(target.parent, ".mimir-")
         try {
             val unpacked = workspace.resolve(target.fileName)
@@ -75,8 +73,8 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobEx
                 put("protocol", 1); put("direction", "extract"); put("source", source.toString()); put("output", unpacked.toString())
             }.toString()
             runNszWorker(runtime, processes, request, workspace, token, progress)
-            token.check(); SafeFiles.recheck(item.stamps)
-            require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "The folder $target appeared while extracting. Nothing was overwritten." }
+            token.check(); store.recheck(item.stamps)
+            require(!store.exists(target.toString())) { "The folder $target appeared while extracting. Nothing was overwritten." }
             progress(null, "Publishing extracted files")
             Files.move(unpacked, target)
             progress(1f, "Complete")
@@ -90,16 +88,16 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobEx
         state.writeJournal(journal, completed)
         try {
             for (action in item.actions) {
-                token.check(); val target = SafeFiles.checked(Path.of(action.target))
+                token.check(); val target = action.target
                 // "discard" removes the old playlist that was set aside earlier in this same job; everything else needs a free target.
-                if (action.kind == "discard") require(Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) { "The old playlist is no longer where it was set aside: $target" }
-                else require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "Target appeared after preview: $target" }
+                if (action.kind == "discard") require(store.isFile(target)) { "The old playlist is no longer where it was set aside: $target" }
+                else require(!store.exists(target)) { "Target appeared after preview: $target" }
                 state.writeJournal(journal, completed + action.copy(kind = "pending:${action.kind}"))
                 when (action.kind) {
-                    "mkdir" -> Files.createDirectory(target)
-                    "move" -> Files.move(SafeFiles.checked(Path.of(action.source)), target)
-                    "write" -> Files.writeString(target, action.text, StandardOpenOption.CREATE_NEW)
-                    "discard" -> Files.delete(target)
+                    "mkdir" -> store.createDirectory(target)
+                    "move" -> store.move(action.source, target)
+                    "write" -> store.writeText(target, action.text)
+                    "discard" -> store.delete(target)
                     else -> error("Unknown organiser action")
                 }
                 completed += action; state.writeJournal(journal, completed)
@@ -108,11 +106,11 @@ class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobEx
         } catch (e: Exception) {
             val failures = mutableListOf<String>()
             completed.asReversed().forEach { action -> runCatching {
-                val target = Path.of(action.target)
+                val target = action.target
                 when (action.kind) {
-                    "move" -> Files.move(target, Path.of(action.source))
+                    "move" -> store.move(target, action.source)
                     "discard" -> Unit // only ever the last step, and it fails before deleting if something is wrong
-                    else -> Files.delete(target)
+                    else -> store.delete(target)
                 }
             }.onFailure { failures += action.target } }
             if (failures.isEmpty()) Files.deleteIfExists(journal)
