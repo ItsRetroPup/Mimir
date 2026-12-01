@@ -71,7 +71,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 if (nsz.mode == "block") Choice("Block", nsz.blockExponent, listOf(16, 18, 20, 22, 24), { size(1L shl it) }, !scanning) { nsz = nsz.copy(blockExponent = it); invalidate() }
                 Choice("Threads", nsz.threads, listOf(0, 1, 2, 4, 8), { if (it == 0) "Auto" else "$it" }, !scanning) { nsz = nsz.copy(threads = it); invalidate() }
             }
-            if (tool.inSwitchTools) {
+            if (tool in setOf(DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify)) {
                 OutlinedButton(onClick = { choosePath(false)?.let { path -> scope.launch {
                     runCatching { withContext(Dispatchers.IO) { storage.importKeys(Path.of(path)) } }.onSuccess { notify("Keys imported into private storage") }.onFailure { notify(it.message.orEmpty()) }
                 } } }) { Icon(Icons.Outlined.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import prod.keys") }
@@ -91,14 +91,16 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 }
             }) { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (scanning) "Scanning…" else "Scan & preview") }
         }
-        if (tool == DesktopTool.Nsz) Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(nsz.longDistance, { nsz = nsz.copy(longDistance = it); invalidate() }, enabled = !scanning)
-            Text("Long-distance matching (smaller, uses more memory)", style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.width(24.dp))
+        if (tool == DesktopTool.Nsz || tool == DesktopTool.Create) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (tool == DesktopTool.Nsz) {
+                Checkbox(nsz.longDistance, { nsz = nsz.copy(longDistance = it); invalidate() }, enabled = !scanning)
+                Text("Long-distance matching (smaller, uses more memory)", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.width(24.dp))
+            }
             Checkbox(nsz.fixPadding, { nsz = nsz.copy(fixPadding = it); invalidate() }, enabled = !scanning)
             Text("Fix padding (nxdumptool / no-intro standard)", style = MaterialTheme.typography.bodyMedium)
         }
-        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify)) {
+        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = delete, enabled = !scanning, onCheckedChange = { delete = it; invalidate() })
                 Text("Delete originals after verification", style = MaterialTheme.typography.bodyMedium)

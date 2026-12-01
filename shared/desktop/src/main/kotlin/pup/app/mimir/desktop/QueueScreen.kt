@@ -64,7 +64,11 @@ internal fun QueueScreen(jobs: List<JobRecord>, queue: WorkQueue, scope: Corouti
                     if (job.status == JobStatus.Running) job.progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) } ?: LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (job.message.isNotBlank()) SelectionContainerCompat(job.message)
                     if (job.status == JobStatus.Completed && job.item.tool == DesktopTool.Verify) Text("Verified: no problems found.", style = MaterialTheme.typography.bodySmall)
-                    if (job.status == JobStatus.Completed && job.item.tool != DesktopTool.Verify) {
+                    if (job.status == JobStatus.Completed && job.item.tool == DesktopTool.Extract) {
+                        Text("Extracted to ${job.item.target}", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { runCatching { Desktop.getDesktop().open(Path.of(job.item.target).toFile()) }.onFailure { notify(it.message.orEmpty()) } }) { Text("Open extracted folder") }
+                    }
+                    if (job.status == JobStatus.Completed && job.item.tool !in setOf(DesktopTool.Verify, DesktopTool.Extract)) {
                         Text("${size(job.item.inputBytes)} → ${size(job.outputBytes)}", style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { runCatching { Desktop.getDesktop().open(Path.of(job.item.target).parent.toFile()) }.onFailure { notify(it.message.orEmpty()) } }) { Text("Open output folder") }
                     }

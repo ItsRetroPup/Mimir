@@ -31,7 +31,7 @@ class RuntimeBundle(root: Path = defaultRoot()) {
         DesktopTool.Chd -> listOf(executable("chdman"))
         DesktopTool.Rvz -> listOf(executable("dolphin-tool"))
         DesktopTool.Zcci -> listOf(executable("azahar-compress"))
-        DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify -> listOf(python(), root.resolve("worker/nsz_worker.py"))
+        DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create -> listOf(python(), root.resolve("worker/nsz_worker.py"))
         else -> emptyList()
     }
     fun availability(tool: DesktopTool): String? {
