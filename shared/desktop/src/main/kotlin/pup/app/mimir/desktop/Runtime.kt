@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.nio.file.*

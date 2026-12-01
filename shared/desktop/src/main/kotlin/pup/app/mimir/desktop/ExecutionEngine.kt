@@ -8,9 +8,10 @@ import java.io.*
 import java.nio.file.*
 import java.util.zip.*
 
-class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) {
+class ExecutionEngine(val runtime: RuntimeBundle, val state: AppStorage) : JobExecutor {
+    override fun availability(tool: DesktopTool): String? = runtime.availability(tool)
     private val processes = ProcessRunner()
-    fun execute(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit): Long {
+    override fun execute(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit): Long {
         SafeFiles.recheck(item.stamps); token.check()
         if (item.tool == DesktopTool.Organizer) { organise(item, token); return 0 }
         if (item.tool == DesktopTool.Extract) { extractSwitch(item, token, progress); return 0 }

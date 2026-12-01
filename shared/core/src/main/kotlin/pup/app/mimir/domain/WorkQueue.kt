@@ -1,15 +1,14 @@
-package pup.app.mimir.desktop
+package pup.app.mimir.domain
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import pup.app.mimir.domain.UsageStats
 import java.nio.file.Files
 import java.nio.file.Path
 
-class WorkQueue(private val storage: AppStorage, private val engine: ExecutionEngine) : AutoCloseable {
+class WorkQueue(private val storage: JobStore, private val engine: JobExecutor) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private val _jobs = MutableStateFlow(storage.loadJobs())
@@ -68,7 +67,7 @@ class WorkQueue(private val storage: AppStorage, private val engine: ExecutionEn
             require(item.claims.none { claim -> active.any { other ->
                 claim == other || claim.startsWith(other + java.io.File.separator) || other.startsWith(claim + java.io.File.separator)
             } }) { "${item.title} overlaps another queued job. Finish it before scanning again." }
-            require(engine.runtime.availability(item.tool) == null) { engine.runtime.availability(item.tool).orEmpty() }
+            require(engine.availability(item.tool) == null) { engine.availability(item.tool).orEmpty() }
             active += item.claims
         }
         mutate { it + items.map { item -> JobRecord(item) } }

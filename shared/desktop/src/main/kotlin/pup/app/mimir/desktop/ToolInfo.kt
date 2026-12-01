@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 /** The plain-language text each tool screen shows: what the tool is for, and what its output folder does. */
 internal class ToolGuide(val headline: String, val detail: String, val outputHelp: String = "Leave this empty to save new files next to the originals.")
 
