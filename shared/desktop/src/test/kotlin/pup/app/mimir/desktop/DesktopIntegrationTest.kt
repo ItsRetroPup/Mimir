@@ -73,7 +73,7 @@ class DesktopIntegrationTest {
     }
     @Test fun everyConverterToolHasARunner() {
         // The organiser is handled separately; every other tool must be registered in ToolRunners.
-        DesktopTool.entries.filter { it != DesktopTool.Organizer && it != DesktopTool.Verify }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+        DesktopTool.entries.filter { it != DesktopTool.Organizer && it != DesktopTool.Verify && it != DesktopTool.Extract }.forEach { assertNotNull(ToolRunners.forTool(it)) }
     }
     @Test fun switchCompressionOptionsTravelWithTheJob() {
         val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))
@@ -88,6 +88,24 @@ class DesktopIntegrationTest {
         val items = LibraryScanner().scan(ScanOptions(DesktopTool.Verify, root)).items
         assertEquals(setOf("Game.nsz", "Other.nsp"), items.map { it.title }.toSet())
         items.forEach { assertEquals(it.source, it.target); assertNull(it.targetStamp); assertFalse(it.deleteSource) }
+    }
+    @Test fun extractPreviewTargetsANewFolderAndSkipsExistingOnes() {
+        val root = dir(); Files.write(root.resolve("Game.nsp"), ByteArray(64)); Files.write(root.resolve("Taken.nsz"), ByteArray(64))
+        Files.createDirectory(root.resolve("Taken"))
+        val preview = LibraryScanner().scan(ScanOptions(DesktopTool.Extract, root))
+        assertEquals(listOf("Game.nsp"), preview.items.map { it.title })
+        assertEquals(root.resolve("Game").toString(), preview.items.single().target)
+        assertTrue(preview.notices.any { it.contains("Taken") && it.contains("already exists") })
+    }
+    @Test fun createPreviewPacksTheFilesInsideTheChosenFolderIntoOneNsp() {
+        val root = dir(); val folder = Files.createDirectory(root.resolve("My Game"))
+        Files.write(folder.resolve("a.nca"), ByteArray(16)); Files.write(folder.resolve("a.tik"), ByteArray(8)); Files.write(folder.resolve(".hidden"), ByteArray(1))
+        Files.createDirectory(folder.resolve("nested"))
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.Create, folder)).items.single()
+        assertEquals(root.resolve("My Game.nsp").toString(), item.target)
+        assertEquals(listOf("a.nca", "a.tik"), item.tracks.map { Path.of(it).fileName.toString() })
+        assertFalse(item.deleteSource)
+        assertThrows(IllegalArgumentException::class.java) { LibraryScanner().scan(ScanOptions(DesktopTool.Create, Files.createDirectory(root.resolve("empty")))) }
     }
     @Test fun cancellationKeepsSourceAndCleansWorkspace() {
         val root = dir(); val source = rom(root)

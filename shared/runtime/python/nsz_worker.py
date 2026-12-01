@@ -77,6 +77,88 @@ def compression_options(request):
     }
 
 
+def safe_member_name(name):
+    """A file name from inside a package, or an error. Package contents are untrusted: a name like
+    ../../x or /etc/x must never be allowed to leave the folder we are extracting into."""
+    if not isinstance(name, str) or not name or name in (".", "..") or "\x00" in name or "/" in name or "\\" in name:
+        raise WorkerError("This package contains an unsafe file name, so it was not extracted.")
+    return name
+
+
+def unpack_safely(container, output, emit_progress=None):
+    """Copy every file out of an opened package into `output` (which must not exist yet).
+    Never overwrites, and never writes outside `output`."""
+    output = Path(output)
+    if output.exists():
+        raise WorkerError("The output folder already exists.")
+    members = list(container)
+    names = [safe_member_name(member._path) for member in members]
+    if len({n.lower() for n in names}) != len(names):
+        raise WorkerError("This package contains duplicate file names, so it was not extracted.")
+    output.mkdir(parents=True)
+    root = output.resolve()
+    total = max(sum(member.size for member in members), 1)
+    done = 0
+    for member, name in zip(members, names):
+        destination = (root / name)
+        if destination.resolve().parent != root:
+            raise WorkerError("This package contains an unsafe file name, so it was not extracted.")
+        member.rewind()
+        with open(destination, "xb") as handle:
+            while True:
+                block = member.read(0x100000)
+                if not block:
+                    break
+                handle.write(block)
+                done += len(block)
+                if emit_progress:
+                    emit_progress(min(1.0, done / total))
+
+
+def extract_only(request):
+    source, output = Path(request["source"]), Path(request["output"])
+    if not source.is_file():
+        raise WorkerError("Source is missing.")
+    if source.suffix.lower() not in (".nsp", ".nsz"):
+        raise WorkerError("Only NSP and NSZ packages can be extracted.")
+    from nsz.Fs import Nsp
+    container = Nsp.Nsp()
+    container.open(str(source), "rb")
+    try:
+        unpack_safely(container, output, lambda value: emit("progress", value=value))
+    finally:
+        container.close()
+
+
+def create_only(request):
+    """Pack plain files into a new NSP at `output`, then re-open it and check the file list."""
+    output = Path(request["output"])
+    files = request.get("files")
+    if not isinstance(files, list) or not 1 <= len(files) <= 256 or not all(isinstance(f, str) for f in files):
+        raise WorkerError("Choose between 1 and 256 files to pack.")
+    paths = [Path(f) for f in files]
+    if not all(p.is_file() for p in paths):
+        raise WorkerError("One of the files to pack is missing.")
+    names = [p.name for p in paths]
+    if len({n.lower() for n in names}) != len(names):
+        raise WorkerError("Two files to pack share the same name.")
+    if output.exists():
+        raise WorkerError("The temporary output already exists.")
+    from nsz.Fs import Nsp
+    package = Nsp.Nsp()
+    package.path = str(output)
+    if not package.pack([str(p) for p in paths], request.get("fixPadding") is True, False):
+        raise WorkerError("NSP creation failed.")
+    check = Nsp.Nsp()
+    check.open(str(output), "rb")
+    try:
+        packed = sorted((m._path, m.size) for m in check)
+    finally:
+        check.close()
+    if packed != sorted((p.name, p.stat().st_size) for p in paths):
+        raise WorkerError("The new NSP does not match the files that were packed.")
+
+
 def verify_only(request):
     """Read-only integrity check of one NSP/NSZ. Nothing is written next to the source."""
     source, keys = Path(request["source"]), Path(request["keys"])
@@ -105,6 +187,10 @@ def verify_only(request):
 def convert(request):
     if request.get("direction") == "verify":
         return verify_only(request)
+    if request.get("direction") == "extract":
+        return extract_only(request)
+    if request.get("direction") == "create":
+        return create_only(request)
     source, output = Path(request["source"]), Path(request["output"])
     keys = Path(request["keys"])
     if not keys.is_file() or not keys.stat().st_size:

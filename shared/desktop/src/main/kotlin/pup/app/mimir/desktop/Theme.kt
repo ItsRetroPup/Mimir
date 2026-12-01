@@ -35,12 +35,13 @@ internal val Rubik = FontFamily(Font("fonts/rubik.ttf"))
 internal fun DesktopTool.accent() = when (this) {
     DesktopTool.Organizer -> Color(0xFFFF8A3D); DesktopTool.Archive -> Color(0xFFFFC93C)
     DesktopTool.Chd -> Color(0xFF2DD4E6); DesktopTool.Rvz -> Color(0xFFB197FC)
-    DesktopTool.Zcci -> Color(0xFFB5E853); DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify -> Color(0xFFFF83AD)
+    DesktopTool.Zcci -> Color(0xFFB5E853); DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create -> Color(0xFFFF83AD)
     DesktopTool.Xiso -> Color(0xFF4ADE80); DesktopTool.Patch -> Ink
 }
 internal fun DesktopTool.icon(): ImageVector = when (this) {
     DesktopTool.Organizer -> Icons.Outlined.FolderCopy; DesktopTool.Archive -> Icons.Outlined.Inventory2
     DesktopTool.Chd -> Icons.Outlined.Album; DesktopTool.Rvz -> Icons.Outlined.Waves
     DesktopTool.Zcci -> Icons.Outlined.ViewInAr; DesktopTool.Nsz, DesktopTool.Nsp -> Icons.Outlined.SwapVert; DesktopTool.Verify -> Icons.Outlined.VerifiedUser
+    DesktopTool.Extract -> Icons.Outlined.Unarchive; DesktopTool.Create -> Icons.Outlined.Inventory
     DesktopTool.Xiso -> Icons.Outlined.SportsEsports; DesktopTool.Patch -> Icons.Outlined.Build
 }

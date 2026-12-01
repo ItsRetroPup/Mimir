@@ -29,6 +29,48 @@ class CompressionOptionsTest(unittest.TestCase):
         self.assertEqual(('solid', 10, 24, 3, True, True), (options['mode'], options['level'], options['block_exponent'], options['threads'], options['long_distance'], options['fix_padding']))
 
 
+class FakeMember:
+    def __init__(self, name, data):
+        self._path, self._data, self.size, self._pos = name, data, len(data), 0
+    def rewind(self): self._pos = 0
+    def read(self, n):
+        chunk = self._data[self._pos:self._pos + n]; self._pos += len(chunk); return chunk
+
+
+class SafeExtractTest(unittest.TestCase):
+    def test_extracts_plain_files_and_reports_progress(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'game'; seen = []
+            worker.unpack_safely([FakeMember('a.tik', b'1234'), FakeMember('b.nca', b'x' * 10)], out, seen.append)
+            self.assertEqual(b'1234', (out / 'a.tik').read_bytes()); self.assertEqual(10, (out / 'b.nca').stat().st_size)
+            self.assertEqual(1.0, seen[-1])
+
+    def test_rejects_names_that_could_escape_the_folder_before_writing_anything(self):
+        import tempfile
+        for bad in ('../evil', '/etc/passwd', 'sub/file', 'a\\b', '..', '', 'x\x00y'):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / 'game'
+                with self.assertRaises(worker.WorkerError, msg=repr(bad)):
+                    worker.unpack_safely([FakeMember('ok.txt', b'1'), FakeMember(bad, b'2')], out)
+                self.assertFalse(out.exists(), repr(bad))
+                self.assertEqual([], [p.name for p in Path(directory).iterdir()])
+
+    def test_never_overwrites_an_existing_folder_or_accepts_duplicate_names(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'game'; out.mkdir()
+            with self.assertRaisesRegex(worker.WorkerError, 'already exists'):
+                worker.unpack_safely([FakeMember('a', b'1')], out)
+            with self.assertRaisesRegex(worker.WorkerError, 'duplicate'):
+                worker.unpack_safely([FakeMember('A.txt', b'1'), FakeMember('a.TXT', b'2')], Path(directory) / 'other')
+
+    def test_create_rejects_bad_input_lists(self):
+        for files in (None, [], [1], ['x'] * 300):
+            with self.assertRaises(worker.WorkerError):
+                worker.create_only({'output': 'out.nsp', 'files': files})
+
+
 class VerifyOnlyTest(unittest.TestCase):
     def test_rejects_other_file_types_and_missing_keys_before_touching_anything(self):
         import tempfile

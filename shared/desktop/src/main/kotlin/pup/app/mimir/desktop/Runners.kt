@@ -40,6 +40,7 @@ object ToolRunners {
         DesktopTool.Zcci to ToolRunner(::runZcci),
         DesktopTool.Nsz to ToolRunner(::runSwitch),
         DesktopTool.Nsp to ToolRunner(::runSwitch),
+        DesktopTool.Create to ToolRunner(::runCreate),
     )
     fun forTool(tool: DesktopTool): ToolRunner = runners[tool] ?: error("Unsupported tool")
 }
@@ -82,6 +83,15 @@ private fun runSwitch(ctx: JobContext) = with(ctx) {
             put("mode", item.nsz.mode); put("level", item.nsz.level); put("blockExponent", item.nsz.blockExponent)
             put("threads", item.nsz.threads); put("longDistance", item.nsz.longDistance); put("fixPadding", item.nsz.fixPadding)
         }
+    }.toString()
+    runNszWorker(runtime, processes, request, workspace, token, progress)
+}
+
+private fun runCreate(ctx: JobContext) = with(ctx) {
+    val request = buildJsonObject {
+        put("protocol", 1); put("direction", "create"); put("output", temp.toString()); put("keys", keys.toString())
+        putJsonArray("files") { item.tracks.forEach { add(it) } }
+        put("fixPadding", item.nsz.fixPadding)
     }.toString()
     runNszWorker(runtime, processes, request, workspace, token, progress)
 }

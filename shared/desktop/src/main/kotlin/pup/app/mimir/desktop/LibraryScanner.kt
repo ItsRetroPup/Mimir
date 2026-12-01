@@ -11,6 +11,7 @@ class LibraryScanner {
         require(Files.exists(root)) { "Choose an existing ROM folder or file." }
         if (options.tool == DesktopTool.Patch) return patchPreview(options, token)
         require(Files.isDirectory(root)) { "Choose a ROM folder." }
+        if (options.tool == DesktopTool.Create) return createPreview(options, root)
         val paths = mutableListOf<Path>(); val notices = mutableListOf<String>()
         Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
             override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
@@ -78,7 +79,7 @@ class LibraryScanner {
                 ?: ChdPlanner.extensionsWithOneSystem[ext] ?: options.chdSystem else null
             val eligible = when (options.tool) {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
-                DesktopTool.Verify -> ext in setOf("nsp", "nsz") // read-only, so any folder depth is fine
+                DesktopTool.Verify, DesktopTool.Extract -> ext in setOf("nsp", "nsz") // any folder depth is fine
                 DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
                 else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
             }
@@ -94,10 +95,12 @@ class LibraryScanner {
                 }
                 val extension = if (options.tool == DesktopTool.Archive) options.format.extension else options.tool.extension
                 val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
+                    else if (options.tool == DesktopTool.Extract) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
                     else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
                 require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for Xbox XISO; source replacement is not enabled." }
+                if (options.tool == DesktopTool.Extract && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
                 val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
@@ -112,6 +115,19 @@ class LibraryScanner {
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
         return Preview(items, notices, paths.size)
+    }
+    /** One job: pack the plain files directly inside the chosen folder into `<folder name>.nsp`. */
+    private fun createPreview(options: ScanOptions, root: Path): Preview {
+        val files = Files.list(root).use { stream -> stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && !it.fileName.toString().startsWith(".") }.sorted().toList() }
+        require(files.isNotEmpty()) { "This folder has no files to pack. Choose the folder that holds the NCA, ticket and certificate files." }
+        require(files.size <= 256) { "Too many files (${files.size}) for one NSP." }
+        require(files.map { it.fileName.toString().lowercase() }.toSet().size == files.size) { "Two files share a name that differs only by letter case." }
+        val directory = options.output?.let { SafeFiles.checked(it) } ?: root.parent
+        val target = SafeFiles.checked(directory.resolve("${root.fileName}.nsp"))
+        require(target.parent != root) { "Choose an output folder outside the folder being packed." }
+        return Preview(listOf(WorkItem(tool = DesktopTool.Create, title = "${root.fileName}.nsp", source = root.toString(), target = target.toString(),
+            stamps = files.associate { it.toString() to SafeFiles.stamp(it) }, tracks = files.map { it.toString() }, format = "nsp", nsz = options.nsz,
+            targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null)), emptyList(), files.size)
     }
     private fun patchPreview(options: ScanOptions, token: StopToken): Preview {
         token.check()
