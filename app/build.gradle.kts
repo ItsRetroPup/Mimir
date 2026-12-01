@@ -105,6 +105,9 @@ chaquopy {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
 
+    // Shared domain code from the Mimir-Desktop repo (see settings.gradle.kts).
+    implementation(project(":core"))
+
     implementation("androidx.core:core-ktx:1.13.1")
     // Per-app language: stores the choice and applies it on Android 10-12 as well as 13+.
     implementation("androidx.appcompat:appcompat:1.7.0")

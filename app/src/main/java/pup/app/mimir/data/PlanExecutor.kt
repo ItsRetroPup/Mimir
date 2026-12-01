@@ -147,6 +147,11 @@ class PlanExecutor(private val context: Context) {
                         conversion.output.delete()
                     }
                 }
+
+                // The shared planner can set an existing playlist aside when replacing it. Android's
+                // organiser never asks for that yet, so fail clearly rather than skip a step silently.
+                is FileOperation.RetireFile, is FileOperation.DiscardFile ->
+                    error("Replacing existing playlists is not supported on Android yet.")
             }
             onProgress?.invoke(index + 1, plan.operations.size, spaceSavedBytes, originalBytes)
         }
