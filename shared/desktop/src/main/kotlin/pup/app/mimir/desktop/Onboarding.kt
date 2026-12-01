@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape

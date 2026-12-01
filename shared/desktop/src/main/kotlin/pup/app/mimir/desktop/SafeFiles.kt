@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 import java.nio.file.*
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest

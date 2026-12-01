@@ -1,5 +1,7 @@
 package pup.app.mimir.desktop
 
+import pup.app.mimir.domain.*
+
 import kotlinx.serialization.*
 import kotlinx.serialization.json.Json
 import pup.app.mimir.domain.ToolUsage
@@ -17,7 +19,7 @@ data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)
 @Serializable
 data class StatsFile(val sinceMillis: Long, val tools: Map<String, ToolStatFile> = emptyMap())
 
-class AppStorage(val directory: Path = defaultDirectory()) {
+class AppStorage(val directory: Path = defaultDirectory()) : JobStore {
     companion object {
         fun defaultDirectory(): Path {
             val os = System.getProperty("os.name").lowercase()
@@ -43,7 +45,7 @@ class AppStorage(val directory: Path = defaultDirectory()) {
             catch (_: AtomicMoveNotSupportedException) { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING) }
         } finally { Files.deleteIfExists(temp) }
     }
-    fun loadJobs(): List<JobRecord> {
+    override fun loadJobs(): List<JobRecord> {
         val file = directory.resolve("jobs.json")
         if (!Files.exists(file)) return emptyList()
         return try { json.decodeFromString<List<JobRecord>>(Files.readString(file)).map {
@@ -57,14 +59,14 @@ class AppStorage(val directory: Path = defaultDirectory()) {
             emptyList()
         }
     }
-    fun hasStats(): Boolean = Files.exists(directory.resolve("stats.json"))
-    fun loadStats(): UsageStats = runCatching {
+    override fun hasStats(): Boolean = Files.exists(directory.resolve("stats.json"))
+    override fun loadStats(): UsageStats = runCatching {
         val file = json.decodeFromString<StatsFile>(Files.readString(directory.resolve("stats.json")))
         UsageStats(file.sinceMillis, file.tools.mapValues { ToolUsage(it.value.games, it.value.spaceSavedBytes) })
     }.getOrElse { UsageStats(System.currentTimeMillis()) }
-    fun saveStats(stats: UsageStats) = write(directory.resolve("stats.json"),
+    override fun saveStats(stats: UsageStats) = write(directory.resolve("stats.json"),
         json.encodeToString(StatsFile(stats.sinceMillis, stats.tools.mapValues { ToolStatFile(it.value.games, it.value.spaceSavedBytes) })))
-    fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
+    override fun saveJobs(jobs: List<JobRecord>) = write(directory.resolve("jobs.json"), json.encodeToString(jobs))
     fun writeJournal(path: Path, actions: List<Action>) = write(path, json.encodeToString(actions))
     fun recoveryJournals(): List<Path> = Files.list(directory).use { it.filter { p -> p.fileName.toString().startsWith("organiser-") }.toList() }
     fun loadPreferences(): Preferences = runCatching { json.decodeFromString<Preferences>(Files.readString(directory.resolve("preferences.json"))) }.getOrDefault(Preferences())
