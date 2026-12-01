@@ -29,6 +29,27 @@ class CompressionOptionsTest(unittest.TestCase):
         self.assertEqual(('solid', 10, 24, 3, True, True), (options['mode'], options['level'], options['block_exponent'], options['threads'], options['long_distance'], options['fix_padding']))
 
 
+class VerifyOnlyTest(unittest.TestCase):
+    def test_rejects_other_file_types_and_missing_keys_before_touching_anything(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            keys = root / 'k.keys'; keys.write_text('x')
+            rom = root / 'game.xci'; rom.write_bytes(b'fixture')
+            with self.assertRaisesRegex(worker.WorkerError, 'Only NSP and NSZ'):
+                worker.verify_only({'source': str(rom), 'keys': str(keys)})
+            nsp = root / 'game.nsp'; nsp.write_bytes(b'fixture')
+            with self.assertRaisesRegex(worker.WorkerError, 'Import prod.keys'):
+                worker.verify_only({'source': str(nsp), 'keys': str(root / 'missing.keys')})
+            self.assertEqual(['game.nsp', 'game.xci', 'k.keys'], sorted(p.name for p in root.iterdir()))
+
+    def test_convert_routes_the_verify_direction_without_an_output_path(self):
+        called = []
+        with patch.object(worker, 'verify_only', lambda request: called.append(request)):
+            worker.convert({'direction': 'verify', 'source': 'a.nsp', 'keys': 'k'})
+        self.assertEqual(1, len(called))
+
+
 class WorkerProtocolTest(unittest.TestCase):
     def test_rejects_unknown_protocol_before_loading_keys(self):
         with patch.object(sys, 'stdin', io.StringIO('{"protocol": 99}\n')):

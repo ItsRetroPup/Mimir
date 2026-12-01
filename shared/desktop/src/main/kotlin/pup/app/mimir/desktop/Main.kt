@@ -105,7 +105,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DesktopTool.entries.forEach { entry ->
-                        if (entry == DesktopTool.Nsp) return@forEach // shown as a tab inside Switch Tools
+                        if (entry.inSwitchTools && entry != DesktopTool.Nsz) return@forEach // shown as a tab inside Switch Tools
                         val isSwitch = entry == DesktopTool.Nsz
                         NavigationDrawerItem(label = { Text(if (isSwitch) "Switch Tools" else entry.title, maxLines = 1) },
                             selected = page == "tool" && (if (isSwitch) tool.inSwitchTools else tool == entry),
