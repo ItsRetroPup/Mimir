@@ -86,6 +86,9 @@ class LibraryScanner {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
                 DesktopTool.Verify, DesktopTool.Extract -> ext in setOf("nsp", "nsz") // any folder depth is fine
                 DesktopTool.ChdExtract, DesktopTool.ChdUpgrade -> ext == "chd"
+                // Switch: packages and cartridge images, compressed (NSP/XCI) or not (NSZ/XCZ).
+                DesktopTool.Nsz -> ext in setOf("nsp", "xci") && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
+                DesktopTool.Nsp -> ext in setOf("nsz", "xcz") && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
                 DesktopTool.RvzRestore -> ext == "rvz"
                 DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
                 else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
@@ -104,7 +107,12 @@ class LibraryScanner {
                     val state = RandomAccessFile(path.toFile(), "r").use { ThreeDsRom.inspect(LocalImage(it), it.length()) }
                     require(state == ThreeDsRomState.Decrypted) { "${path.fileName}: $state. A decrypted 3DS cartridge image is required." }
                 }
-                val extension = if (options.tool == DesktopTool.Archive) options.format.extension else options.tool.extension
+                val extension = when {
+                    options.tool == DesktopTool.Archive -> options.format.extension
+                    options.tool == DesktopTool.Nsz && ext == "xci" -> "xcz"
+                    options.tool == DesktopTool.Nsp && ext == "xcz" -> "xci"
+                    else -> options.tool.extension
+                }
                 val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
                     else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))

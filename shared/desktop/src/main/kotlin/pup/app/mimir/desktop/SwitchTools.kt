@@ -50,7 +50,7 @@ internal fun ChdToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) 
 /** Tabs at the top of the Switch Tools page. Each tab is one of the underlying jobs. */
 @Composable
 internal fun SwitchToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) {
-    val tabs = listOf(DesktopTool.Nsz to "Compress (NSP → NSZ)", DesktopTool.Nsp to "Decompress (NSZ → NSP)", DesktopTool.Verify to "Verify", DesktopTool.Extract to "Extract", DesktopTool.Create to "Create NSP")
+    val tabs = listOf(DesktopTool.Nsz to "Compress (NSP/XCI → NSZ/XCZ)", DesktopTool.Nsp to "Decompress (NSZ/XCZ → NSP/XCI)", DesktopTool.Verify to "Verify", DesktopTool.Extract to "Extract", DesktopTool.Create to "Create NSP")
     ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0), containerColor = Color.Transparent, edgePadding = 0.dp) {
         tabs.forEach { (tool, label) -> Tab(selected = tool == selected, onClick = { select(tool) }, text = { Text(label, maxLines = 1) }) }
     }

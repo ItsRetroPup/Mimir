@@ -215,6 +215,15 @@ def convert(request):
         raise WorkerError("Unable to load the imported keys.")
     from nsz.Decompressor import decompress, verify
     status = Status()
+    # Packages (NSP/NSZ) and cartridge images (XCI/XCZ) pair up the same way: compress adds the "z", decompress removes it.
+    suffix = source.suffix.lower()
+    pairs = {"compress": {".nsp": ".nsz", ".xci": ".xcz"}, "decompress": {".nsz": ".nsp", ".xcz": ".xci"}}
+    wanted = pairs.get(request["direction"])
+    if wanted is None:
+        raise WorkerError("Unknown conversion direction.")
+    if suffix not in wanted:
+        raise WorkerError("This file type can't be converted in this direction.")
+    result_suffix = wanted[suffix]
     if request["direction"] == "compress":
         options = compression_options(request)
         if options["mode"] == "solid":
@@ -225,17 +234,18 @@ def convert(request):
             from nsz.BlockCompressor import blockCompress
             blockCompress(source, options["level"], False, options["fix_padding"], options["long_distance"],
                           options["block_exponent"], output.parent, options["threads"], status, 0)
-        generated = output.parent / (source.stem + ".nsz")
+        generated = output.parent / (source.stem + result_suffix)
         if not generated.is_file():
             raise WorkerError("NSZ did not produce an output package.")
         verify(generated, options["fix_padding"], True, False, None, [status, 0], None)
     elif request["direction"] == "decompress":
-        required = decompressed_size(source) + 64 * 1024 * 1024
+        # NSZ files can be measured exactly; for XCZ be generous (a decompressed cartridge can be several times larger).
+        required = (decompressed_size(source) if suffix == ".nsz" else source.stat().st_size * 3) + 64 * 1024 * 1024
         if shutil.disk_usage(output.parent).free < required:
             raise WorkerError("Not enough space for the decompressed package.")
         verify(source, False, True, False, None, [status, 0], None)
         decompress(source, str(output.parent), False, [status, 0], None)
-        generated = output.parent / (source.stem + ".nsp")
+        generated = output.parent / (source.stem + result_suffix)
         if not generated.is_file():
             raise WorkerError("NSZ did not produce an output package.")
     else:

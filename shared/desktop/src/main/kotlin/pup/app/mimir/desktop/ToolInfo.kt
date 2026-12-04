@@ -26,9 +26,9 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
     DesktopTool.Zcci -> ToolGuide("Compress 3DS cartridge images",
         "Converts decrypted Nintendo 3DS cartridge images to the smaller ZCCI format.")
     DesktopTool.Nsz -> ToolGuide("Compress Switch games",
-        "Turns NSP packages into smaller NSZ files. Needs your prod.keys.")
+        "Turns NSP packages into smaller NSZ files, and XCI cartridge images into XCZ. Needs your prod.keys.")
     DesktopTool.Nsp -> ToolGuide("Decompress Switch games",
-        "Turns NSZ files back into standard NSP packages, for devices and tools that don't read NSZ.")
+        "Turns NSZ files back into standard NSP packages, and XCZ files back into XCI, for devices and tools that don't read the compressed formats.")
     DesktopTool.Verify -> ToolGuide("Check Switch packages",
         "Reads each NSP or NSZ and confirms it is complete and not corrupted. Nothing is written or changed.",
         "Verify only reads files, so there is no output.")

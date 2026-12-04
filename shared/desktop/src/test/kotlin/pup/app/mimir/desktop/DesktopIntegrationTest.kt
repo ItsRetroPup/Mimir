@@ -48,6 +48,13 @@ class DesktopIntegrationTest {
         assertEquals(root.resolve("Game.iso").toString(), item.target)
         assertFalse(item.deleteSource)
     }
+    @Test fun cartridgeImagesPairUpWithTheirCompressedForm() {
+        val root = dir(); Files.write(root.resolve("Cart.xci"), ByteArray(64)); Files.write(root.resolve("Pack [0100000000000000].nsp"), ByteArray(64))
+        val compress = LibraryScanner().scan(ScanOptions(DesktopTool.Nsz, root)).items.associate { it.title to Path.of(it.target).fileName.toString() }
+        assertEquals("Cart.xcz", compress["Cart.xci"]); assertEquals("Pack [0100000000000000].nsz", compress["Pack [0100000000000000].nsp"])
+        val back = dir(); Files.write(back.resolve("Cart.xcz"), ByteArray(64))
+        assertEquals("Cart.xci", Path.of(LibraryScanner().scan(ScanOptions(DesktopTool.Nsp, back)).items.single().target).fileName.toString())
+    }
     @Test fun zipRoundTripKeepsOriginal() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
