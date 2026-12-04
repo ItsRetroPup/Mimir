@@ -123,7 +123,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         }
         if (tool == DesktopTool.Chd) Text("When a folder name doesn't say which system it is, Mimir assumes the one above. PS2 discs can be CDs or DVDs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tool == DesktopTool.Nsz) Text(nsz.preset().description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (tool == DesktopTool.Chd) Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp)) {
+        if (tool.inChdTools) Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp)) {
             FlowRow(Modifier.fillMaxWidth().padding(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("CPU use", style = MaterialTheme.typography.titleMedium)
                 Choice("Cores", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { savePrefs(prefs.copy(cpuThreads = it)) }
@@ -156,7 +156,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 }
             }
         }
-        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create)) {
+        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract)) {
             Surface(color = if (delete) MaterialTheme.colorScheme.errorContainer else Color.Transparent, shape = RoundedCornerShape(10.dp)) {
                 Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = delete, enabled = !scanning, onCheckedChange = { delete = it; invalidate() })

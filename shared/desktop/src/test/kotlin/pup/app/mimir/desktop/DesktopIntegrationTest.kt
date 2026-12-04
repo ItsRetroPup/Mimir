@@ -26,6 +26,22 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { storage.importTitleKeys(Files.write(root.resolve("empty.txt"), ByteArray(0))) }
         assertEquals(Files.readString(good), Files.readString(storage.titleKeys))
     }
+    private fun chdFile(dir: Path, name: String, version: Int): Path {
+        val bytes = ByteArray(124); "MComprHD".toByteArray().copyInto(bytes); bytes[15] = version.toByte()
+        return Files.write(dir.resolve(name), bytes)
+    }
+    @Test fun upgradeOnlyPlansOldChdsAndKeepsThemApart() {
+        val root = dir(); chdFile(root, "old.chd", 4); chdFile(root, "new.chd", 5); Files.writeString(root.resolve("fake.chd"), "not a chd")
+        val items = LibraryScanner().scan(ScanOptions(DesktopTool.ChdUpgrade, root)).items
+        assertEquals(listOf("old.chd"), items.map { it.title })
+        assertTrue(items.single().target.contains("CHD v5"))
+    }
+    @Test fun chdExtractPlansAFolderNextToEachChdAndNeverDeletes() {
+        val root = dir(); chdFile(root, "game.chd", 5)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root, deleteSource = true)).items.single()
+        assertEquals(root.resolve("game").toString(), item.target)
+        assertFalse(item.deleteSource)
+    }
     @Test fun zipRoundTripKeepsOriginal() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
@@ -72,8 +88,8 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { SafeFiles.checked(root.resolve("link/game.gba")) }
     }
     @Test fun everyConverterToolHasARunner() {
-        // The organiser is handled separately; every other tool must be registered in ToolRunners.
-        DesktopTool.entries.filter { it != DesktopTool.Organizer && it != DesktopTool.Verify && it != DesktopTool.Extract }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+        // The organiser, Verify and the two "extract" tools are handled by the engine itself; every other tool must be registered in ToolRunners.
+        DesktopTool.entries.filter { it !in setOf(DesktopTool.Organizer, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.ChdExtract) }.forEach { assertNotNull(ToolRunners.forTool(it)) }
     }
     @Test fun switchCompressionOptionsTravelWithTheJob() {
         val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))

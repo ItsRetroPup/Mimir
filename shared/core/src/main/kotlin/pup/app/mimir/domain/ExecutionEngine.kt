@@ -14,6 +14,7 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         store.recheck(item.stamps); token.check()
         if (item.tool == DesktopTool.Organizer) { organise(item, token); return 0 }
         if (item.tool == DesktopTool.Extract) { extractSwitch(item, token, progress); return 0 }
+        if (item.tool == DesktopTool.ChdExtract) { extractChd(item, token, progress); return 0 }
         if (item.tool == DesktopTool.Verify) { verifySwitch(item, token, progress); return 0 }
         runtime.validate(item.tool, token)
         val source = store.localPath(item.source); val target = store.localPath(item.target)
@@ -57,6 +58,39 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         runNszWorker(runtime, processes, request, source.parent, token, progress)
         store.recheck(item.stamps) // the file must not have changed while it was being checked
         progress(1f, "Complete")
+    }
+    /**
+     * Turn a CHD back into CUE/BIN (or an ISO) inside a private work folder, then move the finished
+     * folder into place in one step. The CHD is checked first, and nothing existing is overwritten.
+     */
+    private fun extractChd(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit) {
+        runtime.validate(item.tool, token)
+        val source = store.localPath(item.source); val target = store.localPath(item.target)
+        require(!store.exists(target.toString())) { "The folder $target already exists. Nothing was overwritten." }
+        require(store.freeSpace(target.toString()) >= item.workspaceBytes) { "Not enough free space at ${target.parent}. Allow at least ${item.workspaceBytes} bytes." }
+        val workspace = store.createWorkspace(item.target)
+        try {
+            val exe = runtime.executable("chdman").toString()
+            progress(null, "Checking CHD")
+            val info = processes.run(listOf(exe, "info", "-i", source.toString()), workspace, token, progress)
+            val content = requireNotNull(ChdContent.fromInfo(info)) { "${source.fileName}: this kind of CHD (GD-ROM, hard disk or raw data) can't be extracted yet." }
+            processes.run(listOf(exe, "verify", "-i", source.toString()), workspace, token, progress)
+            val unpacked = Files.createDirectory(workspace.resolve(target.fileName))
+            val name = source.fileName.toString().substringBeforeLast('.')
+            val output = unpacked.resolve("$name.${content.outputExtension}")
+            progress(null, "Extracting")
+            val command = if (content == ChdContent.CdRom) listOf(exe, content.extractCommand, "-i", source.toString(), "-o", output.toString(), "-ob", unpacked.resolve("$name.bin").toString())
+                else listOf(exe, content.extractCommand, "-i", source.toString(), "-o", output.toString())
+            processes.run(host.cpuLimit().wrap(command), workspace, token, progress)
+            require(Files.isRegularFile(output) && Files.size(output) > 0) { "chdman did not create the expected file." }
+            token.check(); store.recheck(item.stamps)
+            require(!store.exists(target.toString())) { "The folder $target appeared while extracting. Nothing was overwritten." }
+            progress(null, "Publishing extracted files")
+            Files.move(unpacked, target)
+            progress(1f, "Complete")
+        } finally {
+            if (Files.exists(workspace)) Files.walk(workspace).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
+        }
     }
     /** Unpack into a private work folder, then move the finished folder into place in one step. */
     private fun extractSwitch(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit) {

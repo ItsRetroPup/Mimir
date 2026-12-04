@@ -12,6 +12,12 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
         "Puts each ROM in its own ZIP or 7z file. Great for NES, SNES, Game Boy and other cartridge systems.")
     DesktopTool.Chd -> ToolGuide("Compress disc images to CHD",
         "Turns CUE/BIN, ISO and GDI images into one smaller CHD file per game, with nothing lost. Works for PlayStation, Saturn, Dreamcast, PS2 and more.")
+    DesktopTool.ChdExtract -> ToolGuide("Turn CHD files back into disc images",
+        "Checks each CHD, then extracts it to CUE/BIN (CDs) or ISO (DVDs) in a new folder named after the file. Nothing is overwritten and the CHD is kept. Dreamcast GD-ROM and hard-disk CHDs aren't supported yet.",
+        "Leave this empty to extract next to each CHD, into a folder named after it.")
+    DesktopTool.ChdUpgrade -> ToolGuide("Upgrade old CHD files",
+        "Rewrites CHD files made by old versions of CHDMan (version 1 to 4) in the current version 5 format, which newer emulators expect. Files that are already version 5 are skipped, and the original is kept.",
+        "Leave this empty to save the upgraded files into a \"CHD v5\" folder next to the originals.")
     DesktopTool.Rvz -> ToolGuide("Shrink GameCube and Wii games",
         "Converts disc images to Dolphin's RVZ format, which is much smaller and plays the same.")
     DesktopTool.Zcci -> ToolGuide("Compress 3DS cartridge images",

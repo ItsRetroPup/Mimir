@@ -101,10 +101,10 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                 OnboardingWizard(storage, prefs, dark, { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }, ::notify)
             } else {
                 // Everything a keyboard user needs: Ctrl/Cmd + 1..9 jumps to the tool at that position in the sidebar.
-                val navTools = DesktopTool.entries.filter { !it.inSwitchTools || it == DesktopTool.Nsz }
+                val navTools = DesktopTool.entries.filter { it.navEntry == it }
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                fun openTool(entry: DesktopTool) { if (!(entry == DesktopTool.Nsz && tool.inSwitchTools)) tool = entry; page = "tool" }
+                fun openTool(entry: DesktopTool) { if (tool.navEntry != entry) tool = entry; page = "tool" }
                 val saveEverywhere: (Preferences) -> Unit = { prefs = it; scope.launch(Dispatchers.IO) { storage.savePreferences(it) } }
                 BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 // Give the content more room in a narrow window.
@@ -123,7 +123,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                         val isSwitch = entry == DesktopTool.Nsz
                         val tint = entry.accentFor(dark)
                         NavigationDrawerItem(label = { Text(if (isSwitch) "Switch Tools" else entry.title, maxLines = 1) },
-                            selected = page == "tool" && (if (isSwitch) tool.inSwitchTools else tool == entry),
+                            selected = page == "tool" && tool.navEntry == entry,
                             onClick = { openTool(entry) }, icon = { Icon(entry.icon(), null) },
                             colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = tint.copy(alpha = 0.18f), selectedIconColor = tint, unselectedIconColor = tint, selectedTextColor = colors.onSurface),
                             shape = RoundedCornerShape(8.dp), modifier = Modifier.height(46.dp))
@@ -151,6 +151,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
                           if (tool.inSwitchTools) SwitchToolsTabs(tool) { tool = it }
+                          if (tool.inChdTools) ChdToolsTabs(tool) { tool = it }
                           Box(Modifier.weight(1f)) { key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, saveEverywhere, runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
                         }, ::notify) } }
