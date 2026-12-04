@@ -152,6 +152,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                         else -> Column(Modifier.fillMaxSize()) {
                           if (tool.inSwitchTools) SwitchToolsTabs(tool) { tool = it }
                           if (tool.inChdTools) ChdToolsTabs(tool) { tool = it }
+                          if (tool.inRvzTools) RvzToolsTabs(tool) { tool = it }
                           Box(Modifier.weight(1f)) { key(tool) { ToolScreen(tool, toolStates.getValue(tool), prefs, saveEverywhere, runtime, storage, dropped, consumeDrop, { items ->
                             scope.launch { runCatching { queue.enqueue(items) }.onSuccess { notify("Added ${items.size} jobs to the queue"); page = "queue" }.onFailure { notify(it.message.orEmpty()) } }
                         }, ::notify) } }

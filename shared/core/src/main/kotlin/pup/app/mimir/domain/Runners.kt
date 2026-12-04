@@ -37,6 +37,7 @@ object ToolRunners {
         DesktopTool.Chd to ToolRunner(::runChd),
         DesktopTool.ChdUpgrade to ToolRunner(::runChdUpgrade),
         DesktopTool.Rvz to ToolRunner(::runRvz),
+        DesktopTool.RvzRestore to ToolRunner(::runRvzRestore),
         DesktopTool.Zcci to ToolRunner(::runZcci),
         DesktopTool.Nsz to ToolRunner(::runSwitch),
         DesktopTool.Nsp to ToolRunner(::runSwitch),
@@ -69,6 +70,12 @@ private fun runRvz(ctx: JobContext) = with(ctx) {
     val restored = workspace.resolve("verification.iso")
     processes.run(listOf(exe, "convert", "-i", temp.toString(), "-o", restored.toString(), "-f", "iso"), workspace, token, progress)
     require(Hashing.digest(source, token) == Hashing.digest(restored, token)) { "RVZ round-trip verification failed. Original kept." }
+}
+
+/** Turns an RVZ back into a full ISO. dolphin-tool stops with an error if the RVZ is damaged, so a bad file never leaves a half-made ISO behind. */
+private fun runRvzRestore(ctx: JobContext) = with(ctx) {
+    val exe = runtime.executable("dolphin-tool").toString()
+    processes.run(listOf(exe, "convert", "-i", source.toString(), "-o", temp.toString(), "-f", "iso"), workspace, token, progress)
 }
 
 private fun runZcci(ctx: JobContext) = with(ctx) {

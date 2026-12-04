@@ -20,6 +20,9 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
         "Leave this empty to save the upgraded files into a \"CHD v5\" folder next to the originals.")
     DesktopTool.Rvz -> ToolGuide("Shrink GameCube and Wii games",
         "Converts disc images to Dolphin's RVZ format, which is much smaller and plays the same.")
+    DesktopTool.RvzRestore -> ToolGuide("Turn RVZ files back into ISOs",
+        "Restores GameCube and Wii RVZ files to full ISO images, for tools that don't read RVZ. The RVZ files are kept unless you choose to delete them.",
+        "Leave this empty to save each ISO next to its RVZ.")
     DesktopTool.Zcci -> ToolGuide("Compress 3DS cartridge images",
         "Converts decrypted Nintendo 3DS cartridge images to the smaller ZCCI format.")
     DesktopTool.Nsz -> ToolGuide("Compress Switch games",

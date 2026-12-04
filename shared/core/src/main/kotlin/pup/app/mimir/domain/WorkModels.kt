@@ -12,6 +12,7 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     ChdExtract("CHD → disc image", "Turn a CHD back into CUE/BIN or ISO files, in a new folder.", ""),
     ChdUpgrade("Upgrade CHD", "Rewrite older CHD files (version 1 to 4) in the current version 5 format.", "chd"),
     Rvz("Dolphin RVZ", "Prepare smaller GameCube and Wii images.", "rvz"),
+    RvzRestore("RVZ → ISO", "Turn RVZ files back into full ISO images.", "iso"),
     Zcci("Azahar ZCCI", "Compress decrypted Nintendo 3DS cartridge images.", "zcci"),
     Nsz("NSP → NSZ", "Compress Switch packages with block compression.", "nsz"),
     Nsp("NSZ → NSP", "Decompress Switch packages for NSP compatibility.", "nsp"),
@@ -27,8 +28,11 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     /** The three CHDMan jobs share one sidebar entry ("CHDMan") and show as tabs. */
     val inChdTools: Boolean get() = this == Chd || this == ChdExtract || this == ChdUpgrade
 
+    /** The two Dolphin jobs share one sidebar entry and show as tabs. */
+    val inRvzTools: Boolean get() = this == Rvz || this == RvzRestore
+
     /** The sidebar entry this tool lives under: itself, or the first tool of its tab group. */
-    val navEntry: DesktopTool get() = when { inSwitchTools -> Nsz; inChdTools -> Chd; else -> this }
+    val navEntry: DesktopTool get() = when { inSwitchTools -> Nsz; inChdTools -> Chd; inRvzTools -> Rvz; else -> this }
 
     val converter: ConverterTool? get() = when (this) {
         Chd -> ConverterTool.Chd; Rvz -> ConverterTool.DolphinRvz; Zcci -> ConverterTool.AzaharZcci
@@ -73,7 +77,7 @@ data class WorkItem(
 ) {
     val inputBytes: Long get() = stamps.filterKeys { it != patch }.values.sumOf { it.size }
     val workspaceBytes: Long get() = if (tool == DesktopTool.Organizer) 0 else
-        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract -> 3L; else -> 1L }) + 64L * 1024 * 1024
+        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract, DesktopTool.RvzRestore -> 3L; else -> 1L }) + 64L * 1024 * 1024
     val claims: Set<String> get() = (stamps.keys + actions.flatMap { listOf(it.source, it.target) } + target)
         .filter { it.isNotBlank() }.map { Path.of(it).toAbsolutePath().normalize().toString().let { path -> if (caseSensitiveFiles) path else path.lowercase() } }.toSet()
 }

@@ -31,7 +31,7 @@ class RuntimeBundle(root: Path = defaultRoot()) : ToolLocator {
     override fun python(): Path = SafeFiles.inside(root, if (System.getProperty("os.name").lowercase().contains("win")) "python/python.exe" else "python/bin/python3")
     fun required(tool: DesktopTool): List<Path> = when (tool) {
         DesktopTool.Chd, DesktopTool.ChdExtract, DesktopTool.ChdUpgrade -> listOf(executable("chdman"))
-        DesktopTool.Rvz -> listOf(executable("dolphin-tool"))
+        DesktopTool.Rvz, DesktopTool.RvzRestore -> listOf(executable("dolphin-tool"))
         DesktopTool.Zcci -> listOf(executable("azahar-compress"))
         DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create -> listOf(python(), root.resolve("worker/nsz_worker.py"))
         else -> emptyList()
