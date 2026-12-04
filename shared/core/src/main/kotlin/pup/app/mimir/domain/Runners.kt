@@ -35,6 +35,7 @@ object ToolRunners {
         DesktopTool.Patch to ToolRunner { patch(it.item, it.source, it.temp, it.token) },
         DesktopTool.Xiso to ToolRunner { xiso(it.source, it.temp, it.token, it.progress) },
         DesktopTool.Chd to ToolRunner(::runChd),
+        DesktopTool.ChdUpgrade to ToolRunner(::runChdUpgrade),
         DesktopTool.Rvz to ToolRunner(::runRvz),
         DesktopTool.Zcci to ToolRunner(::runZcci),
         DesktopTool.Nsz to ToolRunner(::runSwitch),
@@ -47,6 +48,15 @@ object ToolRunners {
 private fun runChd(ctx: JobContext) = with(ctx) {
     val exe = runtime.executable("chdman").toString()
     processes.run(cpu.wrap(listOf(exe, item.discMode, "-i", source.toString(), "-o", temp.toString()) + cpu.chdmanArgs()), source.parent, token, progress)
+    progress(null, "Verifying CHD")
+    processes.run(cpu.wrap(listOf(exe, "verify", "-i", temp.toString())), workspace, token, progress)
+    Unit
+}
+
+/** Rewrites an older CHD as version 5 with `chdman copy`, then checks the result. */
+private fun runChdUpgrade(ctx: JobContext) = with(ctx) {
+    val exe = runtime.executable("chdman").toString()
+    processes.run(cpu.wrap(listOf(exe, "copy", "-i", source.toString(), "-o", temp.toString()) + cpu.chdmanArgs()), source.parent, token, progress)
     progress(null, "Verifying CHD")
     processes.run(cpu.wrap(listOf(exe, "verify", "-i", temp.toString())), workspace, token, progress)
     Unit
@@ -153,6 +163,24 @@ private fun xiso(source: Path, temp: Path, token: StopToken, progress: (Float?, 
         val original = Xiso.contentDigest(LocalImage(input), input.length(), token::check)
         RandomAccessFile(temp.toFile(), "r").use { result ->
             require(original.contentEquals(Xiso.contentDigest(LocalImage(result), result.length(), token::check))) { "Xbox file verification failed. Original kept." }
+        }
+    }
+}
+
+/** What kind of disc a CHD holds, read from the metadata tags that `chdman info` prints. */
+enum class ChdContent(val extractCommand: String, val outputExtension: String) {
+    CdRom("extractcd", "cue"), Dvd("extractdvd", "iso");
+
+    companion object {
+        /** Null when the CHD is a kind Mimir cannot extract yet (GD-ROM, hard disk, raw data). */
+        fun fromInfo(info: String): ChdContent? {
+            val tags = Regex("""Tag='([^']+)'""").findAll(info).map { it.groupValues[1] }.toSet()
+            return when {
+                tags.any { it in setOf("CHGD", "CHGT", "GDDD") } -> null // GD-ROM and hard-disk CHDs
+                tags.any { it in setOf("CHT2", "CHTR", "CHCD") } -> CdRom
+                tags.contains("DVD ") -> Dvd
+                else -> null
+            }
         }
     }
 }

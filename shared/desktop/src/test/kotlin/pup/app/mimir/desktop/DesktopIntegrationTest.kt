@@ -26,6 +26,22 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { storage.importTitleKeys(Files.write(root.resolve("empty.txt"), ByteArray(0))) }
         assertEquals(Files.readString(good), Files.readString(storage.titleKeys))
     }
+    private fun chdFile(dir: Path, name: String, version: Int): Path {
+        val bytes = ByteArray(124); "MComprHD".toByteArray().copyInto(bytes); bytes[15] = version.toByte()
+        return Files.write(dir.resolve(name), bytes)
+    }
+    @Test fun upgradeOnlyPlansOldChdsAndKeepsThemApart() {
+        val root = dir(); chdFile(root, "old.chd", 4); chdFile(root, "new.chd", 5); Files.writeString(root.resolve("fake.chd"), "not a chd")
+        val items = LibraryScanner().scan(ScanOptions(DesktopTool.ChdUpgrade, root)).items
+        assertEquals(listOf("old.chd"), items.map { it.title })
+        assertTrue(items.single().target.contains("CHD v5"))
+    }
+    @Test fun chdExtractPlansAFolderNextToEachChdAndNeverDeletes() {
+        val root = dir(); chdFile(root, "game.chd", 5)
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root, deleteSource = true)).items.single()
+        assertEquals(root.resolve("game").toString(), item.target)
+        assertFalse(item.deleteSource)
+    }
     @Test fun zipRoundTripKeepsOriginal() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()

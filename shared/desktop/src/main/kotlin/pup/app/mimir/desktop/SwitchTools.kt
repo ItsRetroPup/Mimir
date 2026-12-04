@@ -29,6 +29,15 @@ import java.nio.file.*
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
+/** Tabs at the top of the CHDMan page. Each tab is one of the underlying jobs. */
+@Composable
+internal fun ChdToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) {
+    val tabs = listOf(DesktopTool.Chd to "Compress (disc → CHD)", DesktopTool.ChdExtract to "Extract (CHD → disc)", DesktopTool.ChdUpgrade to "Upgrade old CHDs")
+    ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0), containerColor = Color.Transparent, edgePadding = 0.dp) {
+        tabs.forEach { (tool, label) -> Tab(selected = tool == selected, onClick = { select(tool) }, text = { Text(label, maxLines = 1) }) }
+    }
+}
+
 /** Tabs at the top of the Switch Tools page. Each tab is one of the underlying jobs. */
 @Composable
 internal fun SwitchToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) {

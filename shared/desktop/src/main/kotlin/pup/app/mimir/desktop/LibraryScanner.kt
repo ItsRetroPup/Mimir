@@ -85,6 +85,7 @@ class LibraryScanner {
             val eligible = when (options.tool) {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
                 DesktopTool.Verify, DesktopTool.Extract -> ext in setOf("nsp", "nsz") // any folder depth is fine
+                DesktopTool.ChdExtract, DesktopTool.ChdUpgrade -> ext == "chd"
                 DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
                 else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
             }
@@ -94,18 +95,23 @@ class LibraryScanner {
                     val offset = RandomAccessFile(path.toFile(), "r").use { Xiso.findPartitionOffset(LocalImage(it), it.length()) }
                     if (offset == null || offset == 0L) continue
                 }
+                if (options.tool == DesktopTool.ChdUpgrade) {
+                    val version = RandomAccessFile(path.toFile(), "r").use { ChdHeader.version(LocalImage(it), it.length()) }
+                    if (version == null || version >= 5) continue // not a CHD, or already current
+                }
                 if (options.tool == DesktopTool.Zcci) {
                     val state = RandomAccessFile(path.toFile(), "r").use { ThreeDsRom.inspect(LocalImage(it), it.length()) }
                     require(state == ThreeDsRomState.Decrypted) { "${path.fileName}: $state. A decrypted 3DS cartridge image is required." }
                 }
                 val extension = if (options.tool == DesktopTool.Archive) options.format.extension else options.tool.extension
                 val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
-                    else if (options.tool == DesktopTool.Extract) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
+                    else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
+                    else if (options.tool == DesktopTool.ChdUpgrade) path.parent.resolve("CHD v5").resolve(path.fileName)
                     else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
-                require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for Xbox XISO; source replacement is not enabled." }
-                if (options.tool == DesktopTool.Extract && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
+                require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for ${options.tool.title}; source replacement is not enabled." }
+                if ((options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract) && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
                 val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
@@ -115,7 +121,7 @@ class LibraryScanner {
                 items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
                     format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
-                    deleteSource = options.deleteSource && !shared, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
+                    deleteSource = options.deleteSource && !shared && options.tool != DesktopTool.ChdExtract, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
                     warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
