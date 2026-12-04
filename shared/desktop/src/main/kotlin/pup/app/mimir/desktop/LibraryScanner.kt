@@ -86,6 +86,7 @@ class LibraryScanner {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
                 DesktopTool.Verify, DesktopTool.Extract -> ext in setOf("nsp", "nsz") // any folder depth is fine
                 DesktopTool.ChdExtract, DesktopTool.ChdUpgrade -> ext == "chd"
+                DesktopTool.RvzRestore -> ext == "rvz"
                 DesktopTool.Chd -> ext in system!!.supportedExtensions && (direct || parentNames.any { SystemFolders.matches(it, system.folderAliases) })
                 else -> ext in options.tool.converter!!.sourceExtensions && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
             }

@@ -42,6 +42,12 @@ class DesktopIntegrationTest {
         assertEquals(root.resolve("game").toString(), item.target)
         assertFalse(item.deleteSource)
     }
+    @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
+        val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()
+        assertEquals(root.resolve("Game.iso").toString(), item.target)
+        assertFalse(item.deleteSource)
+    }
     @Test fun zipRoundTripKeepsOriginal() {
         val root = dir(); val source = rom(root)
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items.single()
