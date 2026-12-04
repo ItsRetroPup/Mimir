@@ -88,8 +88,8 @@ class DesktopIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { SafeFiles.checked(root.resolve("link/game.gba")) }
     }
     @Test fun everyConverterToolHasARunner() {
-        // The organiser is handled separately; every other tool must be registered in ToolRunners.
-        DesktopTool.entries.filter { it != DesktopTool.Organizer && it != DesktopTool.Verify && it != DesktopTool.Extract }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+        // The organiser, Verify and the two "extract" tools are handled by the engine itself; every other tool must be registered in ToolRunners.
+        DesktopTool.entries.filter { it !in setOf(DesktopTool.Organizer, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.ChdExtract) }.forEach { assertNotNull(ToolRunners.forTool(it)) }
     }
     @Test fun switchCompressionOptionsTravelWithTheJob() {
         val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))
