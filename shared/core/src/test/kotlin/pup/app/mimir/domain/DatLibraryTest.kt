@@ -31,6 +31,11 @@ class DatLibraryTest {
         assertEquals("../psx/Game.cue", LibraryNaming.rewriteReferences("old/Game.m3u", "disc.cue", moves))
         assertEquals("../psx/Game.cue", LibraryNaming.rewriteReferences("lists/Game.m3u", "../old/disc.cue", moves))
     }
+    @Test fun preservesCrLfAndUpdatesUnquotedCueReferences() {
+        val moves = mapOf("a.cue" to "Game.cue", "track.bin" to "New Track.bin")
+        assertEquals("FILE \"New Track.bin\" BINARY\r\n", LibraryNaming.rewriteReferences("a.cue", "FILE track.bin BINARY\r\n", moves))
+        assertEquals("FILE \"same.bin\" BINARY\r\n", LibraryNaming.rewriteReferences("other.cue", "FILE \"same.bin\" BINARY\r\n", moves))
+    }
     @Test fun fingerprintsUseUncompressedBytes() {
         assertEquals("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d", hash.sha1)
         assertEquals("3610a686", hash.crc)

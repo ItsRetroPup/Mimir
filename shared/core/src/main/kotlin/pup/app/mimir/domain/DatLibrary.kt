@@ -104,7 +104,7 @@ data class LibraryGame(
     val warning: String? = null,
 )
 data class LibraryMatch(val game: LibraryGame, val catalogue: DatCatalogue?, val matched: DatGame?, val reason: String)
-data class LibraryRename(val title: String, val moves: Map<String, String>)
+data class LibraryRename(val title: String, val moves: Map<String, String>, val primary: String = "")
 
 class DatMatcher(catalogues: List<DatCatalogue>) {
     private val index = mutableMapOf<Pair<Long, String>, MutableList<Pair<DatCatalogue, DatGame>>>()
@@ -164,7 +164,7 @@ object LibraryNaming {
                 moves[content.path] = target(remaining.removeAt(index).name)
             }
         }
-        return LibraryRename(entry.name, moves.filter { it.key != it.value }).takeIf { it.moves.isNotEmpty() }
+        return LibraryRename(entry.name, moves.filter { it.key != it.value }, game.path).takeIf { it.moves.isNotEmpty() }
     }
     /** References are relative to the descriptor/playlist, including after moving it. */
     fun rewriteReferences(path: String, text: String, moves: Map<String, String>): String {
