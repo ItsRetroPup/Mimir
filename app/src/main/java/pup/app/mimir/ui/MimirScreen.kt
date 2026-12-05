@@ -145,7 +145,9 @@ internal fun MimirScreen(
         tool.converter?.let(onConverterToolSelected)
         currentSection = tool.section
     }
-    val goHome = { currentSection = AppSection.Home }
+    val goHome = {
+        currentSection = if (toolFor(currentSection)?.converter?.needsProdKeys == true) AppSection.Switch else AppSection.Home
+    }
     BackHandler(enabled = currentSection != AppSection.Home, onBack = goHome)
 
     // With a controller or keyboard, focus starts on the screen's first control, or on the save
@@ -265,7 +267,10 @@ internal fun MimirScreen(
                     }
                 },
             ) { innerPadding ->
-                if (currentSection == AppSection.Ps4) {
+                if (currentSection == AppSection.Switch) {
+                    HomeScreen(contentFocus, lastToolSection, returnFocus, selectTool,
+                        modifier = Modifier.padding(innerPadding), listView = uiState.homeListView, availableTools = switchTools)
+                } else if (currentSection == AppSection.Ps4) {
                     Ps4Screen(contentFocus, Modifier.padding(innerPadding))
                 } else if (currentSection == AppSection.Stats) {
                     StatsScreen(uiState.usageStats, contentFocus, Modifier.padding(innerPadding))

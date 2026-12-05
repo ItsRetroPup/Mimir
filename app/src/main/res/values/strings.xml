@@ -437,4 +437,6 @@
     <string name="goal_create_ps4_shortcuts">Launch installed PS4 games</string>
     <string name="tool_ps4_shortcuts">PS4 Shortcuts</string>
     <string name="tool_ps4_shortcuts_description">Find a title or enter a CUSA ID and create a DPT shortcut.</string>
+    <string name="tool_switch">Switch</string>
+    <string name="tool_switch_description">Compress or decompress Switch packages and cartridge images.</string>
 </resources>
