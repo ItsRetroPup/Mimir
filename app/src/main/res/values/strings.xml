@@ -434,4 +434,7 @@
     <string name="tool_xci_to_xcz_description">Compress Switch cartridge images with block compression.</string>
     <string name="tool_xcz_to_xci">XCZ to XCI</string>
     <string name="tool_xcz_to_xci_description">Decompress Switch cartridge images.</string>
+    <string name="goal_create_ps4_shortcuts">Launch installed PS4 games</string>
+    <string name="tool_ps4_shortcuts">PS4 Shortcuts</string>
+    <string name="tool_ps4_shortcuts_description">Find a title or enter a CUSA ID and create a DPT shortcut.</string>
 </resources>

@@ -71,6 +71,7 @@ internal enum class AppSection {
     XczXci,
     Xiso,
     Vita,
+    Ps4,
     Patcher,
     Stats,
     Licenses,
@@ -100,6 +101,11 @@ internal val utilities = listOf(
         R.string.goal_create_vita_shortcuts, R.string.tool_vita_shortcuts, R.string.tool_vita_shortcuts_description,
         ToolMode.VitaAppIds, AppSection.Vita, art = ToolArt.VitaCard,
         ink = ToolInk(Color(0xFF5B95FF), Color(0xFF2558D0)), reads = "Title IDs", writes = ".psvita  .dpt",
+    ),
+    ToolEntry(
+        R.string.goal_create_ps4_shortcuts, R.string.tool_ps4_shortcuts, R.string.tool_ps4_shortcuts_description,
+        ToolMode.VitaAppIds, AppSection.Ps4, art = ToolArt.VitaCard,
+        ink = ToolInk(Color(0xFF5B95FF), Color(0xFF2558D0)), reads = "CUSA IDs", writes = ".dpt",
     ),
     ToolEntry(
         R.string.goal_setup_esde, R.string.tool_esde_systems, R.string.tool_esde_systems_description,
