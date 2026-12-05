@@ -94,8 +94,9 @@ class NativeConverterRunner(private val context: Context) {
             }
             // Both directions share this staging and key handling; only the Python entry point differs.
             val pythonFunction = when (operation.tool) {
-                ConverterTool.NszNsp -> "decompress_nsz"
+                ConverterTool.NszNsp, ConverterTool.XczXci -> "decompress_nsz"
                 ConverterTool.NspNsz -> "compress_nsp"
+                ConverterTool.XciXcz -> "compress_xci"
                 else -> error("${operation.tool.displayName} does not run in the embedded Python runtime.")
             }
             val callback = NszConversionCallback(cancellation, onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED))
@@ -185,7 +186,7 @@ class NativeConverterRunner(private val context: Context) {
         ConverterTool.AzaharZcci -> listOf(
             executable.absolutePath, "-c", source.absolutePath, "-o", workspace.absolutePath,
         )
-        ConverterTool.Chd, ConverterTool.NszNsp, ConverterTool.NspNsz, ConverterTool.XboxXiso ->
+        ConverterTool.Chd, ConverterTool.NszNsp, ConverterTool.NspNsz, ConverterTool.XciXcz, ConverterTool.XczXci, ConverterTool.XboxXiso ->
             error("${tool.displayName} is not run through NativeConverterRunner's command line.")
     }
 

@@ -67,6 +67,8 @@ internal enum class AppSection {
     Zcci,
     Nsz,
     NspNsz,
+    XciXcz,
+    XczXci,
     Xiso,
     Vita,
     Patcher,
@@ -108,6 +110,16 @@ internal val utilities = listOf(
         R.string.goal_convert_switch_packages, R.string.tool_nsz_to_nsp, R.string.tool_nsz_to_nsp_description,
         ToolMode.Converter, AppSection.Nsz, ConverterTool.NszNsp, art = ToolArt.SwitchCart,
         ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".nsz", writes = ".nsp",
+    ),
+    ToolEntry(
+        R.string.goal_convert_switch_packages, R.string.tool_xci_to_xcz, R.string.tool_xci_to_xcz_description,
+        ToolMode.Converter, AppSection.XciXcz, ConverterTool.XciXcz, art = ToolArt.SwitchCart,
+        ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".xci", writes = ".xcz",
+    ),
+    ToolEntry(
+        R.string.goal_convert_switch_packages, R.string.tool_xcz_to_xci, R.string.tool_xcz_to_xci_description,
+        ToolMode.Converter, AppSection.XczXci, ConverterTool.XczXci, art = ToolArt.SwitchCart,
+        ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".xcz", writes = ".xci",
     ),
     ToolEntry(
         R.string.goal_patch_rom, R.string.tool_rom_patcher, R.string.tool_rom_patcher_description,

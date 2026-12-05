@@ -55,7 +55,8 @@ def decompress_nsz(source_path, output_path, keys_path, callback):
     """Decompress one NSZ into the exact output path requested by Mimir."""
     source = Path(source_path)
     output = Path(output_path)
-    generated_output = output.parent / f"{source.stem}.nsp"
+    extension = ".xci" if source.suffix.lower() == ".xcz" else ".nsp"
+    generated_output = output.parent / f"{source.stem}{extension}"
     status = _ProgressStatus(callback)
 
     print(f"[Mimir NSZ] Starting {source.name}", flush=True)
@@ -167,6 +168,8 @@ def _block_compress_container(read_container, write_container, threads, status):
 
     with ThreadPoolExecutor(max_workers=threads) as pool:
         for nspf in read_container:
+            if status.callback.isCancellationRequested():
+                raise _CompressCancelled()
             is_nca = isinstance(nspf, Nca.Nca) and nspf.header is not None
             # Like NSZ without --keep: update delta fragments are dropped.
             if is_nca and nspf.header.contentType == Type.Content.DATA:
@@ -182,6 +185,8 @@ def _block_compress_container(read_container, write_container, threads, status):
                 f = write_container.add(nspf._path, nspf.size)
                 nspf.seek(0)
                 while not nspf.eof():
+                    if status.callback.isCancellationRequested():
+                        raise _CompressCancelled()
                     f.write(nspf.read(_COPY_CHUNK_SIZE))
                 continue
 
@@ -370,3 +375,42 @@ def compress_nsp(source_path, output_path, keys_path, callback):
         raise _Cancelled("Conversion stopped by user.")
     callback.onProgress(1.0)
     print(f"[Mimir NSZ] Completed {output.name}", flush=True)
+
+
+def compress_xci(source_path, output_path, keys_path, callback):
+    """Write NSZ-compatible block XCZ using Android-safe compression threads."""
+    from nsz.Fs import Xci, Hfs0
+    from nsz.Decompressor import verify
+
+    source, output = Path(source_path), Path(output_path)
+    _load_keys(keys_path)
+    callback.onProgress(0.0)
+    container = Xci.Xci()
+    try:
+        container.open(str(source), "rb")
+        status = _OverallProgress(callback, source.stat().st_size, 0.0, _COMPRESS_SHARE)
+        with Xci.XciStream(str(output), originalXciPath=source) as xci:
+            for partition in container.hfs0:
+                if callback.isCancellationRequested():
+                    raise _CompressCancelled()
+                xci.hfs0.written = False
+                target = xci.hfs0.add(partition._path, 0)
+                with Hfs0.Hfs0Stream(target, xci.f) as stream:
+                    if partition._path == "secure":
+                        _block_compress_container(partition, stream, _compression_threads(), status)
+                    aligned = (stream.actualSize + 0x1ff) & ~0x1ff
+                    xci.hfs0.resize(partition._path, aligned)
+                    xci.hfs0.addpos += aligned
+        verify_status = _OverallProgress(callback, source.stat().st_size, _COMPRESS_SHARE, 1 - _COMPRESS_SHARE)
+        verify(output, False, True, False, None, [verify_status, 0], None)
+        if callback.isCancellationRequested():
+            raise _CompressCancelled()
+    except _CompressCancelled:
+        output.unlink(missing_ok=True)
+        raise _Cancelled("Conversion stopped by user.")
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
+    finally:
+        container.close()
+    callback.onProgress(1.0)
