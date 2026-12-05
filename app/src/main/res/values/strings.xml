@@ -430,4 +430,8 @@
         <item quantity="one">Skipped %1$d 3DS ROM that is already compressed.</item>
         <item quantity="other">Skipped %1$d 3DS ROMs that are already compressed.</item>
     </plurals>
+    <string name="tool_xci_to_xcz">XCI to XCZ</string>
+    <string name="tool_xci_to_xcz_description">Compress Switch cartridge images with block compression.</string>
+    <string name="tool_xcz_to_xci">XCZ to XCI</string>
+    <string name="tool_xcz_to_xci_description">Decompress Switch cartridge images.</string>
 </resources>

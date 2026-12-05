@@ -671,7 +671,7 @@ private fun ToolScreen(
                             onScanHiddenFoldersChanged = onScanHiddenFoldersChanged,
                             enabled = idle,
                         )
-                        AppSection.Nsz, AppSection.NspNsz -> if (!uiState.nszKeysConfigured) {
+                        AppSection.Nsz, AppSection.NspNsz, AppSection.XciXcz, AppSection.XczXci -> if (!uiState.nszKeysConfigured) {
                             NszKeysImportRow(enabled = idle, onSelect = onSelectNszKeys)
                         }
                         else -> Unit
