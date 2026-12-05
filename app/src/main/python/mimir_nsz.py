@@ -414,3 +414,40 @@ def compress_xci(source_path, output_path, keys_path, callback):
     finally:
         container.close()
     callback.onProgress(1.0)
+
+
+def estimate_output_size(source_path, keys_path):
+    """Bound expanded NCA content from NCZ section tables, without decompressing payloads."""
+    from nsz.Fs import factory
+    _load_keys(keys_path)
+    source = Path(source_path)
+    container = factory(source)
+    try:
+        container.open(str(source), "rb")
+        partitions = container.hfs0 if source.suffix.lower() == ".xcz" else [container]
+        total = 0x100000
+        for partition in partitions:
+            total += 0x100000
+            for item in partition:
+                if item._path.lower().endswith(".ncz"):
+                    item.seek(0x4000)
+                    if item.read(8) != b"NCZSECTN":
+                        raise ValueError("Invalid compressed NCA header.")
+                    count = int.from_bytes(item.read(8), "little")
+                    if not 0 < count <= 65536:
+                        raise ValueError("Invalid NCZ section count.")
+                    expanded = 0x4000
+                    for _ in range(count):
+                        section = item.read(64)
+                        if len(section) != 64:
+                            raise ValueError("Truncated NCZ section table.")
+                        end = int.from_bytes(section[:8], "little") + int.from_bytes(section[8:16], "little")
+                        if end > (1 << 48):
+                            raise ValueError("Invalid expanded NCA size.")
+                        expanded = max(expanded, end)
+                    total += expanded
+                else:
+                    total += item.size
+        return total
+    finally:
+        container.close()
