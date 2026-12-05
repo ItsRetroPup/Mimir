@@ -185,15 +185,22 @@ object LibraryNaming {
         fun rewrite(reference: String): String {
             val resolved = resolve(reference) ?: return reference
             val target = moves[resolved] ?: resolved
+            if (target == resolved && oldParent == newParent) return reference
             return relative(target)
         }
-        return text.lineSequence().joinToString("\n") { line ->
-            when (path.substringAfterLast('.').lowercase()) {
+        return text.splitToSequence('\n').joinToString("\n") { original ->
+            val line = original.removeSuffix("\r")
+            val rewritten = when (path.substringAfterLast('.').lowercase()) {
                 "m3u" -> if (line.isBlank() || line.trimStart().startsWith('#')) line else rewrite(line.trim())
-                "cue" -> Regex("(?i)^(\\s*FILE\\s+)\"([^\"]+)\"(.*)$").matchEntire(line)?.let { "${it.groupValues[1]}\"${rewrite(it.groupValues[2])}\"${it.groupValues[3]}" } ?: line
+                "cue" -> Regex("(?i)^(\\s*FILE\\s+)(?:\"([^\"]+)\"|(\\S+))(.*)$").matchEntire(line)?.let {
+                    val reference = it.groupValues[2].ifBlank { it.groupValues[3] }
+                    val target = rewrite(reference)
+                    if (target == reference) line else "${it.groupValues[1]}\"$target\"${it.groupValues[4]}"
+                } ?: line
                 "gdi" -> Regex("^(\\s*\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+)(?:\"([^\"]+)\"|(\\S+))(.*)$").matchEntire(line)?.let { "${it.groupValues[1]}\"${rewrite(it.groupValues[2].ifBlank { it.groupValues[3] })}\"${it.groupValues[4]}" } ?: line
                 else -> line
             }
+            rewritten + if (original.endsWith('\r')) "\r" else ""
         }
     }
 }
