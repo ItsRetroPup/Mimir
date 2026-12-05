@@ -448,4 +448,18 @@
         <item quantity="other">Archiver %1$d ROM sélectionnées en %2$s ? Mimir supprime chaque original une fois son archive écrite.</item>
     </plurals>
     <string name="rom_archive_format">Format d\'archive</string>
+    <string name="organizer_layout_title">Disposition</string>
+    <string name="organizer_layout_hint">Choisissez comment ranger chaque jeu multidisque dans le dossier. Cet exemple comporte deux disques.</string>
+    <string name="tool_xci_to_xcz_description">Compressez les images de cartouches Switch par blocs.</string>
+    <string name="tool_xcz_to_xci_description">Décompressez les images de cartouches Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Lancer les jeux PS4 installés</string>
+    <string name="tool_ps4_shortcuts">Raccourcis PS4</string>
+    <string name="tool_ps4_shortcuts_description">Recherchez un titre ou saisissez un identifiant CUSA pour créer un raccourci DPT.</string>
+    <string name="tool_switch_description">Compressez ou décompressez les paquets et images de cartouches Switch.</string>
+    <string name="goal_organise_library">Identifier, renommer et trier les ROMs</string>
+    <string name="tool_rom_organiser">Organisateur de ROMs</string>
+    <string name="tool_rom_organiser_description">Vérifiez les jeux avec les DATs No-Intro ou Redump et examinez les noms et dossiers système.</string>
+    <string name="goal_find_duplicates">Trouver les copies identiques de ROMs</string>
+    <string name="tool_duplicates">Détecteur de doublons</string>
+    <string name="tool_duplicates_description">Comparez les ROMs et disques complets, choisissez les copies à conserver et déplacez ou supprimez les doublons vérifiés.</string>
 </resources>

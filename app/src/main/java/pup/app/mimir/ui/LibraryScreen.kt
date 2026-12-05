@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -25,7 +27,9 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(model::setFolder) }
     val datPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::importDat) }
     val palette = LocalMimirPalette.current
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SetupPanel {
             Text(state.folder?.let { Uri.decode(it.lastPathSegment) } ?: "Choose your ROM library folder", color = palette.text)
             InkButton(onClick = { folderPicker.launch(state.folder) }, enabled = !state.busy, modifier = Modifier.focusRequester(contentFocus)) { Text("Choose ROM folder") }
@@ -65,7 +69,9 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
             }
             InkButton(onClick = { confirm = true }, enabled = !state.busy && state.selected.isNotEmpty()) { Text("Apply ${state.selected.size} changes") }
         }
-        state.matches.forEach { match ->
+        }
+        }
+        items(state.matches, key = { it.game.path }) { match ->
             val change = state.renames[match.game.path]
             DataRow {
                 Checkbox(checked = match.game.path in state.selected, onCheckedChange = { model.select(match.game.path, it) }, enabled = change != null && !state.busy)

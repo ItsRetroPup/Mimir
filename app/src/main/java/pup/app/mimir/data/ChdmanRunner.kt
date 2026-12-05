@@ -100,6 +100,8 @@ class ChdmanRunner(private val context: Context) {
             }
         }.getOrElse { throw it }
 
+    internal fun inputBytes(root: DocumentFile, path: String): Long = sourceFiles(requireNotNull(root.findRelative(path))).values.sumOf { it.length().coerceAtLeast(0) }
+
     /** The image and, for a .cue or .gdi, every track it references, keyed by file name. */
     private fun sourceFiles(source: DocumentFile): Map<String, DocumentFile> {
         val sourceName = source.name ?: error("Source image has no name.")

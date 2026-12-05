@@ -412,4 +412,18 @@
     <string name="stats_saved_value">%1$s ahorrados</string>
     <string name="stats_since">Contando desde %1$s</string>
     <string name="stats_space_saved">Espacio ahorrado</string>
+    <string name="organizer_layout_title">Distribución</string>
+    <string name="organizer_layout_hint">Elige cómo organizar cada juego de varios discos en la carpeta. El ejemplo muestra dos discos.</string>
+    <string name="tool_xci_to_xcz_description">Comprime imágenes de cartuchos de Switch por bloques.</string>
+    <string name="tool_xcz_to_xci_description">Descomprime imágenes de cartuchos de Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Iniciar juegos de PS4 instalados</string>
+    <string name="tool_ps4_shortcuts">Accesos directos de PS4</string>
+    <string name="tool_ps4_shortcuts_description">Busca un título o introduce un ID CUSA y crea un acceso directo DPT.</string>
+    <string name="tool_switch_description">Comprime o descomprime paquetes e imágenes de cartuchos de Switch.</string>
+    <string name="goal_organise_library">Identificar, renombrar y ordenar ROMs</string>
+    <string name="tool_rom_organiser">Organizador de ROMs</string>
+    <string name="tool_rom_organiser_description">Verifica juegos con DATs de No-Intro o Redump y revisa nombres y carpetas de sistema.</string>
+    <string name="goal_find_duplicates">Buscar copias idénticas de ROMs</string>
+    <string name="tool_duplicates">Detector de duplicados</string>
+    <string name="tool_duplicates_description">Compara ROMs y discos completos, elige qué conservar y mueve o elimina las copias revisadas.</string>
 </resources>

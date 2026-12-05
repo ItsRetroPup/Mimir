@@ -390,4 +390,18 @@
     <string name="stats_saved_value">%1$s gespart</string>
     <string name="stats_since">Gezählt seit %1$s</string>
     <string name="stats_space_saved">Gesparter Speicherplatz</string>
+    <string name="organizer_layout_title">Layout</string>
+    <string name="organizer_layout_hint">Wähle, wie Spiele mit mehreren Discs im Ordner angeordnet werden. Das Beispiel zeigt zwei Discs.</string>
+    <string name="tool_xci_to_xcz_description">Switch-Cartridge-Abbilder mit Blockkompression komprimieren.</string>
+    <string name="tool_xcz_to_xci_description">Switch-Cartridge-Abbilder dekomprimieren.</string>
+    <string name="goal_create_ps4_shortcuts">Installierte PS4-Spiele starten</string>
+    <string name="tool_ps4_shortcuts">PS4-Verknüpfungen</string>
+    <string name="tool_ps4_shortcuts_description">Titel suchen oder CUSA-ID eingeben und eine DPT-Verknüpfung erstellen.</string>
+    <string name="tool_switch_description">Switch-Pakete und Cartridge-Abbilder komprimieren oder dekomprimieren.</string>
+    <string name="goal_organise_library">ROMs erkennen, umbenennen und sortieren</string>
+    <string name="tool_rom_organiser">ROM-Organisation</string>
+    <string name="tool_rom_organiser_description">Spiele mit No-Intro- oder Redump-DATs prüfen und Namen und Systemordner kontrollieren.</string>
+    <string name="goal_find_duplicates">Identische ROM-Kopien finden</string>
+    <string name="tool_duplicates">Duplikatsuche</string>
+    <string name="tool_duplicates_description">Ganze ROMs und Discs vergleichen, Kopien behalten und geprüfte Duplikate verschieben oder löschen.</string>
 </resources>

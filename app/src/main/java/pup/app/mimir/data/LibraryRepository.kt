@@ -83,7 +83,11 @@ internal class LibraryRepository(private val context: Context) {
             }.toList().also { require(it.isNotEmpty()) { "The source listing changed. Open the source page and import a DAT instead." } }
         } finally { connection.disconnect() }
     }
-    fun removeDat(file: String) { require(File(datDirectory, file).delete()) { "Unable to remove DAT." } }
+    fun removeDat(file: String) {
+        require(File(file).name == file) { "Invalid DAT filename." }
+        require(File(datDirectory, file).delete()) { "Unable to remove DAT." }
+        File(datDirectory, "${file.substringBeforeLast('.')}.source").delete()
+    }
     fun persistFolder(uri: Uri) = context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     private fun readLimited(input: InputStream): ByteArray {
         val output = java.io.ByteArrayOutputStream()
@@ -125,11 +129,15 @@ internal class LibraryRepository(private val context: Context) {
             if (extension in setOf("m3u", "txt", "xml", "dat", "png", "jpg", "sbi", "dkey", "dpt", "psvita")) return@forEach
             val tracks = descriptorTracks[path]
             val paths = if (tracks != null) listOf(path) + tracks else listOf(path)
+            val scanStamp = file.length() to file.lastModified()
             val game = try {
-                when {
+                val result = when {
                     extension in setOf("chd", "rvz") -> if (deep) {
                         val contents = if (force) null else cache.read(file, "deep:$extension")
-                        val verified = contents ?: DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress).also { cache.write(file, "deep:$extension", it) }
+                        val verified = contents ?: DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress).also {
+                            require(scanStamp == (file.length() to file.lastModified())) { "File changed during deep scan. Scan again." }
+                            cache.write(file, "deep:$extension", it)
+                        }
                         LibraryGame(path, listOf(path), verified)
                     } else LibraryGame(path, listOf(path), emptyList(), warning = "Enable deep scan to verify compressed discs")
                     tracks != null -> {
@@ -138,22 +146,42 @@ internal class LibraryRepository(private val context: Context) {
                         LibraryGame(path, paths, hashes, references[path])
                     }
                     extension == "zip" -> {
-                        val cached = if (force) null else cache.read(file, "zip")
+                        val cached = if (force) null else cache.read(file, "zip-disc-v2")
                         val contents = cached?.toMutableList() ?: mutableListOf()
+                        val descriptors = linkedMapOf<String, String>()
                         if (cached == null) requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
                             while (true) {
                                 checkActive()
                                 val entry = zip.nextEntry ?: break
-                                if (!entry.isDirectory) contents += LibraryContent(entry.name, RomFingerprint.read(zip, checkActive))
+                                if (!entry.isDirectory) {
+                                    when (entry.name.substringAfterLast('.').lowercase()) {
+                                        "cue", "gdi" -> descriptors[entry.name] = String(readLimited(zip), Charsets.UTF_8)
+                                        "m3u" -> Unit
+                                        else -> contents += LibraryContent(entry.name, RomFingerprint.read(zip, checkActive))
+                                    }
+                                }
                                 zip.closeEntry()
                             }
                         } }
-                        if (cached == null) cache.write(file, "zip", contents)
+                        if (descriptors.isNotEmpty()) {
+                            require(descriptors.size == 1) { "ZIP contains multiple disc descriptors. Scan separate disc sets." }
+                            val (descriptorPath, text) = descriptors.entries.single()
+                            val tracks = trackNames(descriptorPath, text).map { resolve(RelativePaths.parentOf(descriptorPath), it) }
+                            val ordered = tracks.map { track -> requireNotNull(contents.find { it.path == track }) { "Missing archived track: $track" } }
+                            require(ordered.size == contents.size && tracks.distinct().size == tracks.size) { "ZIP contains files outside the disc set." }
+                            contents.clear(); contents.addAll(ordered)
+                        }
+                        if (cached == null) {
+                            require(scanStamp == (file.length() to file.lastModified())) { "Archive changed during scan. Scan again." }
+                            cache.write(file, "zip-disc-v2", contents)
+                        }
                         LibraryGame(path, listOf(path), contents)
                     }
                     extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive, force))))
                     else -> LibraryGame(path, listOf(path), emptyList(), warning = "Unsupported format: .$extension")
                 }
+                require(scanStamp == (file.length() to file.lastModified())) { "File changed during scan. Scan again." }
+                result
             } catch (error: Exception) {
                 checkActive()
                 LibraryGame(path, paths, emptyList(), warning = error.message ?: "Unable to read content")
@@ -187,7 +215,8 @@ internal class LibraryRepository(private val context: Context) {
             checkStamp(scan, source)
         }
         // Do not move files shared with an unselected descriptor.
-        scan.references.filterKeys { it !in moves && !it.endsWith(".m3u", true) }.forEach { (path, text) ->
+        val selectedPrimaries = changes.map { it.primary }.toSet()
+        scan.references.filterKeys { it !in selectedPrimaries && it !in moves && !it.endsWith(".m3u", true) }.forEach { (path, text) ->
             require(trackNames(path, text).none { resolve(RelativePaths.parentOf(path), it) in moves }) { "A track is shared by an unselected descriptor: $path" }
         }
         val rewrites = scan.references.mapValues { (path, text) -> LibraryNaming.rewriteReferences(path, text, moves) }
@@ -225,7 +254,8 @@ internal class LibraryRepository(private val context: Context) {
         val selected = scan.games.filter { it.path in replacements }
         require(selected.size == replacements.size) { "Selected games changed. Scan again." }
         val protected = scan.games.filter { it.path !in replacements }.flatMap { it.files }.toSet()
-        val removing = selected.flatMap { it.files }.toSet() - protected
+        val copying = selected.flatMap { it.files }.toSet()
+        val removing = copying - protected
         val changedReferences = scan.references.filterKeys { it !in removing }.mapValues { (path, text) ->
             LibraryNaming.rewriteReferences(path, text, replacements)
         }.filter { (path, text) -> text != scan.references[path] }
@@ -239,8 +269,8 @@ internal class LibraryRepository(private val context: Context) {
                 val inputId = android.provider.DocumentsContract.getTreeDocumentId(rootUri)
                 val outputId = android.provider.DocumentsContract.getTreeDocumentId(reviewFolder)
                 require(rootUri.authority != reviewFolder.authority || (outputId != inputId && !outputId.startsWith("$inputId/"))) { "Choose a review folder outside the scanned library." }
-                StorageGuard(context).requireSpace(reviewFolder, 0, removing.sumOf { scan.stamps[it]?.first ?: 0L })
-                removing.forEach { path ->
+                StorageGuard(context).requireSpace(reviewFolder, 0, copying.sumOf { scan.stamps[it]?.first ?: 0L })
+                copying.forEach { path ->
                     checkActive()
                     val target = create(output, path)
                     created += target

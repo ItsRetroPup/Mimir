@@ -450,4 +450,18 @@
     <string name="stats_saved_value">Zaoszczędzono %1$s</string>
     <string name="stats_since">Liczone od %1$s</string>
     <string name="stats_space_saved">Zaoszczędzone miejsce</string>
+    <string name="organizer_layout_title">Układ</string>
+    <string name="organizer_layout_hint">Wybierz sposób organizowania gier wielopłytowych w folderze. Przykład pokazuje dwie płyty.</string>
+    <string name="tool_xci_to_xcz_description">Kompresuj obrazy kartridży Switch blokowo.</string>
+    <string name="tool_xcz_to_xci_description">Dekompresuj obrazy kartridży Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Uruchamiaj zainstalowane gry PS4</string>
+    <string name="tool_ps4_shortcuts">Skróty PS4</string>
+    <string name="tool_ps4_shortcuts_description">Wyszukaj tytuł lub wpisz identyfikator CUSA i utwórz skrót DPT.</string>
+    <string name="tool_switch_description">Kompresuj lub dekompresuj pakiety i obrazy kartridży Switch.</string>
+    <string name="goal_organise_library">Rozpoznawaj, zmieniaj nazwy i sortuj ROM-y</string>
+    <string name="tool_rom_organiser">Organizator ROM-ów</string>
+    <string name="tool_rom_organiser_description">Sprawdzaj gry z plikami DAT No-Intro lub Redump i przeglądaj nazwy oraz foldery systemów.</string>
+    <string name="goal_find_duplicates">Znajdź identyczne kopie ROM-ów</string>
+    <string name="tool_duplicates">Wykrywanie duplikatów</string>
+    <string name="tool_duplicates_description">Porównuj całe ROM-y i płyty, wybieraj kopie do zachowania oraz przenoś lub usuwaj sprawdzone duplikaty.</string>
 </resources>

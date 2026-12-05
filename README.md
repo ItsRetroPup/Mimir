@@ -13,31 +13,40 @@ your game library right on the device. File-changing workflows show you what wil
 
 ## What Mimir does
 
-**Tools**
-- **Multi-disc Organizer:** finds games that span more than one disc and writes an `.m3u` playlist
-  for each, so your frontend lists the game once and can swap discs.
-- **Vita Shortcuts:** search the built-in PS Vita title list and save a `.psvita` or `.dpt` shortcut,
-  so your frontend can list and launch games installed in Vita3K.
-- **ES-DE Systems:** downloads the latest community custom systems for ES-DE on Android, points each
-  one at its ROM folder, and installs them into ES-DE.
-- **NSZ to NSP:** decompresses Switch `.nsz` files into full `.nsp` packages for emulators that can't
-  read NSZ. Needs your own `prod.keys`.
-- **ROM Patcher:** applies an IPS, UPS or BPS patch (a translation, romhack or bug fix) to a plain or zipped ROM
-  and saves a patched copy in the destination folder you choose.
+- **ROM Organiser:** identify games with No-Intro or Redump XML DATs, preview canonical names,
+  and optionally sort into ES-DE or generic system folders. Import DATs or ZIP packs, download
+  available Redump DATs, or open No-Intro’s download page and import the result. Saved DATs work offline.
+- **Duplicate Detector:** compare whole ROMs and discs by content, choose keepers, then move or
+  explicitly delete reviewed extras. Different disc numbers stay separate and shared tracks are protected.
+- **Multi-disc Organizer:** create frontend-ready `.m3u` playlists for games spanning multiple discs.
+- **PS4 Shortcuts:** search 16,036 title IDs from [SerialStation](https://www.serialstation.com),
+  including regional releases, or enter a missing title and CUSA ID to create a `.dpt` shortcut.
+- **Vita Shortcuts:** search the built-in Vita title list and create `.psvita` or `.dpt` shortcuts.
+- **Switch:** one section for NSP ↔ NSZ and XCI ↔ XCZ, sharing your imported `prod.keys`.
+- **ES-DE Systems:** install community custom-system definitions and configure ROM folders.
+- **ROM Patcher:** apply IPS, UPS or BPS patches to plain or zipped ROMs.
+- **RomZipper, CHDMan, Dolphin RVZ, Azahar ZCCI and Xbox XISO:** archive, compress or trim
+  supported games on the device.
 
-**Space savers**
-- **RomZipper:** archives cartridge ROMs (Game Boy, GBA, DS, NES, SNES, N64, Genesis and more)
-  as ZIP or 7z, with one ROM per archive.
-- **CHDMan:** compresses PS1, PS2, PS3, PSP, Saturn, Dreamcast and Sega CD disc images into one
-  lossless `.chd` per game.
-- **Dolphin RVZ:** compresses GameCube and Wii `.iso` files to `.rvz`, Dolphin's lossless format.
-- **Azahar ZCCI:** compresses decrypted 3DS games to `.zcci`, which Azahar plays directly.
-- **Xbox XISO:** trims the unused video partition and padding from Redump Xbox `.iso` files for xemu
-  and Hakux.
-- **NSP to NSZ:** compresses Switch `.nsp` packages into `.nsz`, which Switch emulators install
-  directly. Needs your own `prod.keys`.
+**Stats** shows space savings and processed games. Home presents one tool collection without
+separate Tools and Space savers categories. Conversion actions wrap on phone-width screens.
 
-**Stats** shows how much space the space savers have freed and how many games they've compressed.
+### Library scans and safety
+
+Standard library scans hash raw ROMs, ZIP members and CUE/GDI track sets. Optional deep scans
+reconstruct CHD v5 CD/DVD images or RVZ images in temporary internal storage, hash the reconstructed
+content, then remove the workspace. Compressed library files are preserved. A format that cannot
+be verified is shown as unsupported or unmatched and is left unchanged.
+
+Verified fingerprints are cached when the storage provider reports reliable size and modification
+metadata. **Full rescan** bypasses the cache. Duplicate cleanup rechecks content before applying
+changes. Organisation verifies copies before removing originals and updates affected CUE, GDI and
+M3U references. Naming conflicts and ambiguous DAT matches are not selected for changes.
+
+Conversions check internal temporary space and output space before the queue starts and before
+each job, with additional checks after reading compressed Switch headers. Capacity estimates include
+source staging, output growth and a reserve. Storage providers that do not expose capacity cannot
+be checked in advance; write failures still preserve sources and remove partial conversion outputs.
 
 [![Get it on Obtainium](https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png)](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FItsRetroPup%2FMimir)
 
@@ -180,11 +189,19 @@ algorithm on a thread pool; the files it writes are byte-for-byte what `nsz -B` 
 NSZ's quick verify, which decompresses the new file in memory and checks every NCA hash; a file that
 fails is deleted and reported. Select a folder containing `.nsp` files directly or in a Switch subfolder
 (see [System folders](#system-folders)). Source `.nsp` files are kept unless you enable **Delete original files**.
-Both Switch tools copy the input package to internal storage while they work. Allow free space
+All four Switch conversions copy the input package to internal storage while they work. Allow free space
 there of about twice the package's size.
 
-Both Switch converters run entirely on-device. Mimir does not bundle or download Nintendo keys or game
+All four Switch conversions run entirely on-device. Mimir does not bundle or download Nintendo keys or game
 content. Only use it with keys and content you are legally entitled to use.
+#### XCI and XCZ
+
+The Switch section also offers **XCI to XCZ** and **XCZ to XCI**. Compression uses NSZ-compatible
+block compression and verifies the result. As with upstream NSZ defaults, compression retains the
+secure game partition and omits update/delta content. Decompression estimates expanded content size
+from the NCZ section tables before conversion. Originals are retained unless explicitly selected
+for deletion after a successful output write.
+
 #### System folders
 
 Converter scans read the selected folder and any subfolder named after the tool's system. Names are
@@ -217,6 +234,14 @@ Current behaviour:
 - generate `.dpt` files with a `[vita_game_id]` section followed by the game ID
 - detect existing shortcuts in the currently selected format
 - allow mistaken additions to be removed immediately from the same screen
+
+### PS4 Shortcuts
+
+The bundled `ps4_titles.csv` catalogue was supplied by the project owner and sourced from
+[SerialStation](https://www.serialstation.com). Search by title or CUSA ID; region labels distinguish
+releases. Shortcut names include the CUSA ID to avoid collisions. Each DPT contains
+`[ps4_game_id]CUSAxxxxx`. Existing shortcuts can be detected and removed after confirmation;
+manual entry handles games missing from the catalogue.
 
 ### ES-DE Custom Systems
 The ES-DE Systems tool downloads the latest Android custom-system definitions from
@@ -257,3 +282,11 @@ https://github.com/ItsRetroPup/Mimir
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Development test build
+
+Initialise the pinned shared module with `git submodule update --init --recursive`.
+Run `./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`.
+The debug APK installs as **Mimir Test** (`pup.app.mimir.debug`), alongside the release app.
+Device tests use a debug-only DocumentsProvider and synthetic, non-game fixtures. The release APK
+contains neither the fixture provider nor its test activity/Python module.

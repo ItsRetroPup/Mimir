@@ -28,6 +28,7 @@ class PlanExecutor(private val context: Context) {
         val root = DocumentFile.fromTreeUri(context, rootUri)
             ?: error("Unable to access selected ROM folder.")
 
+        preflightStorage(root, plan)
         var spaceSavedBytes = 0L
         var originalBytes = 0L
         plan.operations.forEachIndexed { index, operation ->
@@ -164,6 +165,32 @@ class PlanExecutor(private val context: Context) {
             onProgress?.invoke(index + 1, plan.operations.size, spaceSavedBytes, originalBytes)
         }
         ExecutionResult(completedOperations = plan.operations.size, stopped = false, spaceSavedBytes = spaceSavedBytes, originalBytes = originalBytes)
+    }
+
+    private fun preflightStorage(root: DocumentFile, plan: OperationPlan) {
+        var peakCache = 0L
+        var outputs = 0L
+        plan.operations.forEach { operation ->
+            val source = when (operation) {
+                is FileOperation.ConvertWithTool -> operation.sourcePath
+                is FileOperation.ConvertToChd -> operation.sourcePath
+                is FileOperation.ZipFile -> operation.sourcePath
+                else -> return@forEach
+            }
+            val input = if (operation is FileOperation.ConvertToChd) chdmanRunner.inputBytes(root, source) else sourceSize(root, source)
+            val output = pup.app.mimir.domain.StorageBudget.outputBound(input)
+            val cache = when (operation) {
+                is FileOperation.ConvertWithTool -> if (operation.tool.replacesSource) 0L else Math.addExact(input, output)
+                is FileOperation.ConvertToChd -> Math.addExact(input, output)
+                is FileOperation.ZipFile -> if (operation.format == RomArchiveFormat.SevenZip) output else 0L
+                else -> 0L
+            }
+            peakCache = maxOf(peakCache, cache)
+            outputs = Math.addExact(outputs, output)
+        }
+        // Compressed Switch outputs receive a precise expanded-size check after header inspection,
+        // before the backend starts. This initial pass checks queue growth and staging capacity.
+        StorageGuard(context).requireSpace(root.uri, peakCache, outputs)
     }
 
     private fun archiveRom(
