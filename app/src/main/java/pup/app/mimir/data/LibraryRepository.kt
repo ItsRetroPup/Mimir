@@ -1,0 +1,249 @@
+package pup.app.mimir.data
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import pup.app.mimir.domain.*
+import java.io.File
+import java.io.InputStream
+import java.util.UUID
+import java.util.zip.ZipInputStream
+
+internal data class LibraryScan(val games: List<LibraryGame>, val files: Map<String, Uri>, val stamps: Map<String, Pair<Long, Long>>, val references: Map<String, String>)
+internal data class StoredDat(val file: String, val catalogue: DatCatalogue)
+
+internal class LibraryRepository(private val context: Context) {
+    private val datDirectory = File(context.filesDir, "dats").apply { mkdirs() }
+    fun catalogues(): List<StoredDat> = datDirectory.listFiles().orEmpty().filter { it.extension == "dat" }.mapNotNull { file ->
+        runCatching { StoredDat(file.name, file.inputStream().use { DatXml.read(it, File(datDirectory, "${file.nameWithoutExtension}.source").takeIf { it.isFile }?.readText() ?: file.nameWithoutExtension) }) }.getOrNull()
+    }
+    fun importDat(uri: Uri) {
+        val label = DocumentFile.fromSingleUri(context, uri)?.name ?: "Imported DAT"
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            if (label.endsWith(".zip", true)) {
+                ZipInputStream(input.buffered()).use { zip ->
+                    var count = 0
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (!entry.isDirectory && entry.name.substringAfterLast('.').lowercase() in setOf("dat", "xml")) {
+                            saveDat(readLimited(zip), "$label / ${entry.name}"); count++
+                        }
+                        zip.closeEntry()
+                    }
+                    require(count > 0) { "No XML DAT files found in the ZIP." }
+                }
+            } else saveDat(readLimited(input), label)
+        }
+    }
+    fun saveDat(bytes: ByteArray, source: String) {
+        val parsed = bytes.inputStream().use { DatXml.read(it, source) }
+        val stem = LibraryNaming.safeName(parsed.system).take(120)
+        val temp = File(datDirectory, "${UUID.randomUUID()}.tmp")
+        try {
+            temp.writeBytes(bytes)
+            val target = File(datDirectory, "$stem.dat")
+            require(temp.renameTo(target)) { "Unable to save DAT." }
+            File(datDirectory, "$stem.source").writeText(source)
+        } finally { temp.delete() }
+    }
+    fun downloadDat(url: String) {
+        val parsed = java.net.URL(url)
+        require(parsed.protocol == "https" && parsed.host in setOf("redump.info", "www.redump.info")) { "Use an official Redump DAT download link." }
+        val connection = parsed.openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 15000; connection.readTimeout = 30000
+        try {
+            require(connection.responseCode in 200..299) { "DAT download failed: HTTP ${connection.responseCode}" }
+            val bytes = connection.inputStream.use(::readLimited)
+            if (bytes.size >= 2 && bytes[0] == 80.toByte() && bytes[1] == 75.toByte()) {
+                ZipInputStream(bytes.inputStream()).use { zip ->
+                    var imported = 0
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (!entry.isDirectory && entry.name.substringAfterLast('.').lowercase() in setOf("dat", "xml")) { saveDat(readLimited(zip), url); imported++ }
+                        zip.closeEntry()
+                    }
+                    require(imported > 0) { "The download contains no XML DAT files." }
+                }
+            } else saveDat(bytes, url)
+        } finally { connection.disconnect() }
+    }
+    fun downloadSources(): List<Pair<String, String>> {
+        val connection = java.net.URL("https://redump.info/downloads").openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 15000; connection.readTimeout = 30000
+        try {
+            require(connection.responseCode in 200..299) { "Unable to load Redump systems." }
+            val html = connection.inputStream.use { String(readLimited(it), Charsets.UTF_8) }
+            return Regex("(?is)<tr[^>]*>(.*?)</tr>").findAll(html).mapNotNull { row ->
+                val cells = Regex("(?is)<td[^>]*>(.*?)</td>").findAll(row.value).toList()
+                val name = cells.firstOrNull()?.groupValues?.get(1)?.replace(Regex("<[^>]+>"), "")?.trim() ?: return@mapNotNull null
+                val link = Regex("(?i)href=[\"']([^\"']*/datfile/[^\"']+)[\"']").find(row.value)?.groupValues?.get(1) ?: return@mapNotNull null
+                name to java.net.URL(java.net.URL("https://redump.info"), link).toString()
+            }.toList().also { require(it.isNotEmpty()) { "The source listing changed. Open the source page and import a DAT instead." } }
+        } finally { connection.disconnect() }
+    }
+    fun removeDat(file: String) { require(File(datDirectory, file).delete()) { "Unable to remove DAT." } }
+    fun persistFolder(uri: Uri) = context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    private fun readLimited(input: InputStream): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(65536)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= 64 * 1024 * 1024) { "This DAT exceeds the 64 MiB import limit." }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+    fun scan(rootUri: Uri, deep: Boolean, checkActive: () -> Unit, progress: (String) -> Unit): LibraryScan {
+        val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
+        val files = linkedMapOf<String, DocumentFile>()
+        fun walk(folder: DocumentFile, prefix: String) {
+            checkActive()
+            folder.listFiles().sortedBy { it.name }.forEach { child ->
+                checkActive()
+                val name = child.name ?: return@forEach
+                if (name.startsWith('.')) return@forEach
+                val path = RelativePaths.join(prefix, name)
+                if (child.isDirectory) walk(child, path) else files[path] = child
+            }
+        }
+        walk(root, "")
+        val references = files.filterKeys { it.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u") }
+            .mapValues { (_, file) -> requireNotNull(context.contentResolver.openInputStream(file.uri)).use { String(readLimited(it), Charsets.UTF_8) } }
+        val descriptorTracks = references.filterKeys { !it.endsWith(".m3u", true) }.mapValues { (path, text) ->
+            trackNames(path, text).map { name -> resolve(RelativePaths.parentOf(path), name) }
+        }
+        val claimed = descriptorTracks.values.flatten().toSet()
+        val games = mutableListOf<LibraryGame>()
+        files.forEach { (path, file) ->
+            checkActive()
+            if (path in claimed) return@forEach
+            progress(path)
+            val extension = path.substringAfterLast('.').lowercase()
+            if (extension in setOf("m3u", "txt", "xml", "dat", "png", "jpg", "sbi", "dkey", "dpt", "psvita")) return@forEach
+            val tracks = descriptorTracks[path]
+            val paths = if (tracks != null) listOf(path) + tracks else listOf(path)
+            val game = try {
+                when {
+                    extension in setOf("chd", "rvz") -> if (deep) {
+                        val contents = DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress)
+                        LibraryGame(path, listOf(path), contents)
+                    } else LibraryGame(path, listOf(path), emptyList(), warning = "Enable deep scan to verify compressed discs")
+                    tracks != null -> {
+                        require(tracks.isNotEmpty() && tracks.distinct().size == tracks.size) { "No independent track files found" }
+                        val hashes = tracks.map { track -> LibraryContent(track, fingerprint(requireNotNull(files[track]) { "Missing track: $track" }, checkActive)) }
+                        LibraryGame(path, paths, hashes, references[path])
+                    }
+                    extension == "zip" -> {
+                        val contents = mutableListOf<LibraryContent>()
+                        requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
+                            while (true) {
+                                checkActive()
+                                val entry = zip.nextEntry ?: break
+                                if (!entry.isDirectory) contents += LibraryContent(entry.name, RomFingerprint.read(zip, checkActive))
+                                zip.closeEntry()
+                            }
+                        } }
+                        LibraryGame(path, listOf(path), contents)
+                    }
+                    extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive))))
+                    else -> LibraryGame(path, listOf(path), emptyList(), warning = "Unsupported format: .$extension")
+                }
+            } catch (error: Exception) {
+                checkActive()
+                LibraryGame(path, paths, emptyList(), warning = error.message ?: "Unable to read content")
+            }
+            games += game
+        }
+        return LibraryScan(games, files.mapValues { it.value.uri }, files.mapValues { it.value.length() to it.value.lastModified() }, references)
+    }
+    fun fingerprint(file: DocumentFile, checkActive: () -> Unit): RomFingerprint =
+        requireNotNull(context.contentResolver.openInputStream(file.uri)).use { RomFingerprint.read(it, checkActive) }
+
+    fun applyRenames(rootUri: Uri, scan: LibraryScan, changes: List<LibraryRename>, checkActive: () -> Unit): Int {
+        val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
+        val moves = linkedMapOf<String, String>()
+        changes.forEach { change -> change.moves.forEach { (source, target) ->
+            require(source !in moves || moves[source] == target) { "Shared track has conflicting targets: $source" }
+            moves[source] = target
+        } }
+        require(moves.isNotEmpty()) { "No changes selected." }
+        require(moves.values.map(String::lowercase).distinct().size == moves.size) { "Two files would use the same target." }
+        moves.forEach { (source, target) ->
+            require(scan.files.keys.none { it.equals(target, true) && it != source }) { "Target already exists: $target" }
+            require(!source.equals(target, true)) { "Case-only renames are not supported by this storage provider." }
+            checkStamp(scan, source)
+        }
+        // Do not move files shared with an unselected descriptor.
+        scan.references.filterKeys { it !in moves && !it.endsWith(".m3u", true) }.forEach { (path, text) ->
+            require(trackNames(path, text).none { resolve(RelativePaths.parentOf(path), it) in moves }) { "A track is shared by an unselected descriptor: $path" }
+        }
+        val rewrites = scan.references.mapValues { (path, text) -> LibraryNaming.rewriteReferences(path, text, moves) }
+            .filter { (path, text) -> text != scan.references[path] && path !in moves }
+        rewrites.keys.forEach { checkStamp(scan, it) }
+        val needed = moves.keys.sumOf { scan.stamps[it]?.first ?: 0L }
+        StorageGuard(context).requireSpace(rootUri, 0, needed)
+        val created = mutableListOf<DocumentFile>()
+        val rewritten = mutableListOf<String>()
+        try {
+            moves.forEach { (source, target) ->
+                checkActive()
+                require(root.findRelative(target) == null) { "Target appeared since the scan: $target" }
+                val file = create(root, target)
+                created += file
+                val text = scan.references[source]?.let { LibraryNaming.rewriteReferences(source, it, moves) }
+                if (text != null) writeText(file, text)
+                else copyVerified(requireNotNull(DocumentFile.fromSingleUri(context, requireNotNull(scan.files[source]))), file, checkActive)
+            }
+            checkActive()
+            // Restore playlist contents if any update fails. Originals are still present at this point.
+            rewrites.forEach { (path, text) -> rewritten += path; writeText(requireNotNull(root.findRelative(path)), text) }
+        } catch (error: Exception) {
+            rewritten.forEach { path -> runCatching { writeText(requireNotNull(root.findRelative(path)), requireNotNull(scan.references[path])) } }
+            created.forEach { it.delete() }
+            throw error
+        }
+        // Every target and reference is committed before any original is removed.
+        moves.keys.forEach { source -> require(root.findRelative(source)?.delete() == true) { "Targets saved, but unable to remove original: $source" } }
+        return changes.size
+    }
+    internal fun checkStamp(scan: LibraryScan, path: String) {
+        val file = requireNotNull(DocumentFile.fromSingleUri(context, requireNotNull(scan.files[path]))) { "Missing source: $path" }
+        val stamp = requireNotNull(scan.stamps[path])
+        require(file.exists() && file.length() == stamp.first && (stamp.second == 0L || file.lastModified() == stamp.second)) { "File changed since scan: $path. Scan again." }
+    }
+    internal fun copyVerified(source: DocumentFile, target: DocumentFile, checkActive: () -> Unit) {
+        val original = requireNotNull(context.contentResolver.openInputStream(source.uri)).use { input ->
+            requireNotNull(context.contentResolver.openOutputStream(target.uri, "w")).use { output ->
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(1024 * 1024)
+                while (true) { checkActive(); val count = input.read(buffer); if (count < 0) break; output.write(buffer, 0, count); digest.update(buffer, 0, count) }
+                digest.digest()
+            }
+        }
+        val actual = fingerprint(target, checkActive).sha256
+        require(original.joinToString("") { "%02x".format(it) } == actual) { "Copy verification failed. Original was kept." }
+    }
+    internal fun create(root: DocumentFile, path: String): DocumentFile {
+        var folder = root
+        val parts = path.split('/')
+        require(parts.none { it.isBlank() || it == "." || it == ".." }) { "Unsafe target path." }
+        parts.dropLast(1).forEach { part -> folder = folder.findFile(part)?.also { require(it.isDirectory) } ?: requireNotNull(folder.createDirectory(part)) }
+        require(folder.findFile(parts.last()) == null) { "Target already exists: $path" }
+        return requireNotNull(folder.createFile("application/octet-stream", parts.last())).also { require(it.name == parts.last()) { "Storage provider changed the target name." } }
+    }
+    private fun writeText(file: DocumentFile, text: String) { requireNotNull(context.contentResolver.openOutputStream(file.uri, "wt")).use { it.write(text.toByteArray()) } }
+    companion object {
+        internal fun trackNames(path: String, text: String): List<String> = when (path.substringAfterLast('.').lowercase()) {
+            "cue" -> Regex("(?im)^\\s*FILE\\s+(?:\"([^\"]+)\"|(\\S+))").findAll(text).map { it.groupValues[1].ifBlank { it.groupValues[2] } }.toList()
+            "gdi" -> text.lineSequence().drop(1).mapNotNull { Regex("^\\s*\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+(?:\"([^\"]+)\"|(\\S+))").find(it)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } } }.toList()
+            else -> emptyList()
+        }
+        internal fun resolve(parent: String, name: String): String {
+            require(!name.startsWith('/') && !name.contains('\\') && name.split('/').none { it == ".." }) { "Unsupported track reference: $name" }
+            return RelativePaths.join(parent, name)
+        }
+        val RAW_EXTENSIONS = setOf("gb", "gbc", "gba", "nds", "nes", "fds", "fig", "sfc", "smc", "swc", "n64", "v64", "z64", "a26", "a52", "a78", "lnx", "md", "gen", "smd", "32x", "sms", "gg", "sg", "sc", "pce", "sgx", "ws", "wsc", "ngp", "ngc", "col", "cv", "d64", "tap", "tzx", "z80", "sna", "rom", "mx1", "mx2", "iso", "bin", "3ds", "cci")
+    }
+}
