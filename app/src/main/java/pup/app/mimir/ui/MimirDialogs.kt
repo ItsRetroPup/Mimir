@@ -96,6 +96,9 @@ internal fun ApplyConfirmationDialog(
                         ).joinToString(" ")
                     }
                 )
+                if (isConversion || mode == ToolMode.RomZipper) {
+                    Text("Temporary and output storage are checked before starting and before each conversion. Some storage providers do not report free space; those destinations cannot be checked in advance.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (offersPs2Dvd) {
                     DialogSwitchRow(
                         title = stringResource(R.string.chd_ps2_use_dvd),

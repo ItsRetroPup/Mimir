@@ -155,7 +155,8 @@ class NativeConverterRunner(private val context: Context) {
         cancellation: OperationCancellation?,
         onProgress: ((Float) -> Unit)?,
     ): File {
-        val stagedSource = File(workspace, source.name ?: error("Source image has no name."))
+        val originalName = source.name ?: error("Source image has no name.")
+        val stagedSource = File(workspace, originalName.substringBeforeLast('.') + "." + originalName.substringAfterLast('.').lowercase())
         val progress = ByteProgress(source.length(), onProgress?.slice(0f, ConversionPhases.STAGED))
         context.contentResolver.openInputStream(source.uri).use { input ->
             requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
