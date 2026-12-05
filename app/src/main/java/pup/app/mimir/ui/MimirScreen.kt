@@ -265,7 +265,9 @@ internal fun MimirScreen(
                     }
                 },
             ) { innerPadding ->
-                if (currentSection == AppSection.Stats) {
+                if (currentSection == AppSection.Ps4) {
+                    Ps4Screen(contentFocus, Modifier.padding(innerPadding))
+                } else if (currentSection == AppSection.Stats) {
                     StatsScreen(uiState.usageStats, contentFocus, Modifier.padding(innerPadding))
                 } else if (currentSection == AppSection.Licenses) {
                     LicensesScreen(contentFocus, onOpenUrl = openUrl, modifier = Modifier.padding(innerPadding))
