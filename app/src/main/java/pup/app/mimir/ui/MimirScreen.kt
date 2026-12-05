@@ -267,7 +267,9 @@ internal fun MimirScreen(
                     }
                 },
             ) { innerPadding ->
-                if (currentSection == AppSection.Switch) {
+                if (currentSection == AppSection.Library) {
+                    LibraryScreen(contentFocus, Modifier.padding(innerPadding))
+                } else if (currentSection == AppSection.Switch) {
                     HomeScreen(contentFocus, lastToolSection, returnFocus, selectTool,
                         modifier = Modifier.padding(innerPadding), listView = uiState.homeListView, availableTools = switchTools)
                 } else if (currentSection == AppSection.Ps4) {

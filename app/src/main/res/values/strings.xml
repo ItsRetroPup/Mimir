@@ -439,4 +439,7 @@
     <string name="tool_ps4_shortcuts_description">Find a title or enter a CUSA ID and create a DPT shortcut.</string>
     <string name="tool_switch">Switch</string>
     <string name="tool_switch_description">Compress or decompress Switch packages and cartridge images.</string>
+    <string name="goal_organise_library">Identify, rename and sort ROMs</string>
+    <string name="tool_rom_organiser">ROM Organiser</string>
+    <string name="tool_rom_organiser_description">Verify games against No-Intro or Redump DATs and review names and system folders.</string>
 </resources>
