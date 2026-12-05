@@ -36,6 +36,7 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
             LibraryToggle("Deep scan CHD and RVZ", state.deep, !state.busy) { model.configure(deep = it) }
             Text("Exact content matches only. Different discs, regional releases and revisions with different content stay separate. Shared track files are protected.", color = palette.textMuted)
             InkButton(onClick = model::scan, enabled = !state.busy && state.folder != null) { Text("Find duplicates") }
+            TextButton(onClick = model::fullScan, enabled = !state.busy && state.folder != null) { Text("Full rescan (ignore cache)") }
         }
         if (state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); OutlinedButton(onClick = model::stop) { Text("Stop") } }
         if (state.status.isNotBlank()) Text(state.status, color = palette.text)
@@ -67,7 +68,7 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
             confirm = null
             model.runJob {
                 val root = requireNotNull(state.folder)
-                val fresh = model.repository.scan(root, state.deep, model::checkActive) { path -> model.state.value = model.state.value.copy(status = "Verifying: $path") }
+                val fresh = model.repository.scan(root, state.deep, true, model::checkActive) { path -> model.state.value = model.state.value.copy(status = "Verifying: $path") }
                 val replacements = DuplicateDetector.replacements(DuplicateDetector.groups(fresh.games), keep, chosen)
                 val count = model.repository.cleanDuplicates(root, fresh, replacements, folder, model::checkActive)
                 model.state.value = model.state.value.copy(scan = null, matches = emptyList(), status = "Cleaned up $count duplicate copies. Keepers preserved.")

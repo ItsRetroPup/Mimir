@@ -45,13 +45,17 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     }
     fun configure(sort: Boolean = state.value.sort, esDe: Boolean = state.value.esDe, deep: Boolean = state.value.deep) {
         if (state.value.busy) return
-        state.update { it.copy(sort = sort, esDe = esDe, deep = deep, renames = emptyMap(), selected = emptySet()) }
+        state.update { it.copy(sort = sort, esDe = esDe, deep = deep,
+            scan = if (deep != it.deep) null else it.scan, matches = if (deep != it.deep) emptyList() else it.matches,
+            renames = emptyMap(), selected = emptySet()) }
         preview()
     }
-    fun scan() = runJob {
+    fun scan() = scanInternal(false)
+    fun fullScan() = scanInternal(true)
+    private fun scanInternal(force: Boolean) = runJob {
         val current = state.value
         val root = requireNotNull(current.folder) { "Choose a ROM folder first." }
-        val scan = repository.scan(root, current.deep, ::checkActive) { path -> state.update { it.copy(status = "Scanning: $path") } }
+        val scan = repository.scan(root, current.deep, force, ::checkActive) { path -> state.update { it.copy(status = "Scanning: $path") } }
         val matcher = DatMatcher(current.dats.map { it.catalogue })
         val matches = scan.games.map { checkActive(); matcher.match(it) }
         state.update { it.copy(scan = scan, matches = matches, selected = emptySet(), status = "${matches.count { it.matched != null }} verified · ${matches.count { it.matched == null }} unmatched or unsupported") }

@@ -14,6 +14,7 @@ internal data class LibraryScan(val games: List<LibraryGame>, val files: Map<Str
 internal data class StoredDat(val file: String, val catalogue: DatCatalogue)
 
 internal class LibraryRepository(private val context: Context) {
+    private val cache = FingerprintCache(context)
     private val datDirectory = File(context.filesDir, "dats").apply { mkdirs() }
     fun catalogues(): List<StoredDat> = datDirectory.listFiles().orEmpty().filter { it.extension == "dat" }.mapNotNull { file ->
         runCatching { StoredDat(file.name, file.inputStream().use { DatXml.read(it, File(datDirectory, "${file.nameWithoutExtension}.source").takeIf { it.isFile }?.readText() ?: file.nameWithoutExtension) }) }.getOrNull()
@@ -95,7 +96,7 @@ internal class LibraryRepository(private val context: Context) {
         }
         return output.toByteArray()
     }
-    fun scan(rootUri: Uri, deep: Boolean, checkActive: () -> Unit, progress: (String) -> Unit): LibraryScan {
+    fun scan(rootUri: Uri, deep: Boolean, force: Boolean = false, checkActive: () -> Unit, progress: (String) -> Unit): LibraryScan {
         val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
         val files = linkedMapOf<String, DocumentFile>()
         fun walk(folder: DocumentFile, prefix: String) {
@@ -127,17 +128,19 @@ internal class LibraryRepository(private val context: Context) {
             val game = try {
                 when {
                     extension in setOf("chd", "rvz") -> if (deep) {
-                        val contents = DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress)
-                        LibraryGame(path, listOf(path), contents)
+                        val contents = if (force) null else cache.read(file, "deep:$extension")
+                        val verified = contents ?: DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress).also { cache.write(file, "deep:$extension", it) }
+                        LibraryGame(path, listOf(path), verified)
                     } else LibraryGame(path, listOf(path), emptyList(), warning = "Enable deep scan to verify compressed discs")
                     tracks != null -> {
                         require(tracks.isNotEmpty() && tracks.distinct().size == tracks.size) { "No independent track files found" }
-                        val hashes = tracks.map { track -> LibraryContent(track, fingerprint(requireNotNull(files[track]) { "Missing track: $track" }, checkActive)) }
+                        val hashes = tracks.map { track -> LibraryContent(track, fingerprint(requireNotNull(files[track]) { "Missing track: $track" }, checkActive, force)) }
                         LibraryGame(path, paths, hashes, references[path])
                     }
                     extension == "zip" -> {
-                        val contents = mutableListOf<LibraryContent>()
-                        requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
+                        val cached = if (force) null else cache.read(file, "zip")
+                        val contents = cached?.toMutableList() ?: mutableListOf()
+                        if (cached == null) requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
                             while (true) {
                                 checkActive()
                                 val entry = zip.nextEntry ?: break
@@ -145,9 +148,10 @@ internal class LibraryRepository(private val context: Context) {
                                 zip.closeEntry()
                             }
                         } }
+                        if (cached == null) cache.write(file, "zip", contents)
                         LibraryGame(path, listOf(path), contents)
                     }
-                    extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive))))
+                    extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive, force))))
                     else -> LibraryGame(path, listOf(path), emptyList(), warning = "Unsupported format: .$extension")
                 }
             } catch (error: Exception) {
@@ -158,8 +162,15 @@ internal class LibraryRepository(private val context: Context) {
         }
         return LibraryScan(games, files.mapValues { it.value.uri }, files.mapValues { it.value.length() to it.value.lastModified() }, references)
     }
-    fun fingerprint(file: DocumentFile, checkActive: () -> Unit): RomFingerprint =
-        requireNotNull(context.contentResolver.openInputStream(file.uri)).use { RomFingerprint.read(it, checkActive) }
+    fun fingerprint(file: DocumentFile, checkActive: () -> Unit, force: Boolean = false): RomFingerprint {
+        checkActive()
+        if (!force) cache.read(file, "raw")?.singleOrNull()?.let { return it.hash }
+        val stamp = file.length() to file.lastModified()
+        val hash = requireNotNull(context.contentResolver.openInputStream(file.uri)).use { RomFingerprint.read(it, checkActive) }
+        require(stamp == (file.length() to file.lastModified())) { "File changed during hashing. Scan again." }
+        cache.write(file, "raw", listOf(LibraryContent("", hash)))
+        return hash
+    }
 
     fun applyRenames(rootUri: Uri, scan: LibraryScan, changes: List<LibraryRename>, checkActive: () -> Unit): Int {
         val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
@@ -261,7 +272,7 @@ internal class LibraryRepository(private val context: Context) {
                 digest.digest()
             }
         }
-        val actual = fingerprint(target, checkActive).sha256
+        val actual = fingerprint(target, checkActive, force = true).sha256
         require(original.joinToString("") { "%02x".format(it) } == actual) { "Copy verification failed. Original was kept." }
     }
     internal fun create(root: DocumentFile, path: String): DocumentFile {

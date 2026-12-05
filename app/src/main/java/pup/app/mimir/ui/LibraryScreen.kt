@@ -54,6 +54,7 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
             OutlinedButton(onClick = model::stop) { Text("Stop") }
         } else {
             InkButton(onClick = model::scan, enabled = state.folder != null && state.dats.isNotEmpty()) { Text("Scan library") }
+            TextButton(onClick = model::fullScan, enabled = state.folder != null && state.dats.isNotEmpty()) { Text("Full rescan (ignore cache)") }
         }
         if (state.status.isNotBlank()) Text(state.status, color = palette.text)
         if (state.matches.isNotEmpty()) {
