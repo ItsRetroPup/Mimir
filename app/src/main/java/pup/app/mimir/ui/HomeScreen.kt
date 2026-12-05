@@ -59,6 +59,7 @@ import java.text.Collator
 
 internal enum class AppSection {
     Home,
+    Switch,
     EsDeSystems,
     Zipper,
     Organizer,
@@ -167,6 +168,14 @@ internal val spaceSavers = listOf(
     ),
 )
 
+internal val switchTools = (utilities + spaceSavers).filter { it.converter?.needsProdKeys == true }
+internal val switchEntry = ToolEntry(
+    R.string.goal_convert_switch_packages, R.string.tool_switch, R.string.tool_switch_description,
+    ToolMode.VitaAppIds, AppSection.Switch, art = ToolArt.SwitchCart,
+    ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".nsp  .nsz  .xci  .xcz", writes = ".nsp  .nsz  .xci  .xcz",
+)
+internal val homeTools = (utilities + spaceSavers).filter { it.converter?.needsProdKeys != true } + switchEntry
+
 /**
  * [tools] in alphabetical order of the names shown on screen, so the order follows the app
  * language. The collator applies that language's own rules: accents sort with their base letter in
@@ -185,7 +194,7 @@ internal fun sortedByName(tools: List<ToolEntry>): List<ToolEntry> {
 }
 
 /** The tool shown in [section], or null for the home screen. */
-internal fun toolFor(section: AppSection): ToolEntry? = (utilities + spaceSavers).firstOrNull { it.section == section }
+internal fun toolFor(section: AppSection): ToolEntry? = (utilities + spaceSavers + switchEntry).firstOrNull { it.section == section }
 
 /**
  * Blocks per slot row: room for the fuller slot, so blocks are the same size in both slots. The
@@ -211,6 +220,7 @@ internal fun HomeScreen(
     onOpen: (ToolEntry) -> Unit,
     modifier: Modifier = Modifier,
     listView: Boolean = false,
+    availableTools: List<ToolEntry> = homeTools,
 ) {
     var focusedSection by rememberSaveable { mutableStateOf<AppSection?>(null) }
     val focusedTool = focusedSection?.let(::toolFor)
@@ -247,10 +257,7 @@ internal fun HomeScreen(
                     .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(SLOT_GAP),
             ) {
-                listOf(
-                    stringResource(R.string.slot_utilities) to utilities,
-                    stringResource(R.string.slot_space_savers) to spaceSavers,
-                ).forEach { (title, tools) ->
+                listOf("" to availableTools).forEach { (title, tools) ->
                     if (listView) {
                         ToolListSlot(
                             title = title,
@@ -332,7 +339,7 @@ private fun MemorySlot(
     val palette = LocalMimirPalette.current
     val sorted = sortedByName(tools)
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        FittedText(
+        if (title.isNotBlank()) FittedText(
             title,
             style = MaterialTheme.typography.titleLarge,
             color = palette.text,
@@ -342,19 +349,22 @@ private fun MemorySlot(
             val gap = 10.dp
             // Each block owns an equal share of the row, so its name has the full column even when the
             // art is kept small to fit the screen height.
-            val column = (maxWidth - gap * (SLOT_CELLS - 1)) / SLOT_CELLS
+            val columns = if (maxWidth < 400.dp) 3 else 4
+            val column = (maxWidth - gap * (columns - 1)) / columns
             val art = minOf(column, cellMax)
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                sorted.forEach { tool ->
-                    SaveBlock(
-                        tool = tool,
-                        width = column,
-                        artSize = art,
-                        selected = focusedSection == tool.section,
-                        modifier = focusFor(tool.section),
-                        onFocus = { onFocus(tool.section) },
-                        onClick = { onOpen(tool) },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                sorted.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { tool ->
+                            SaveBlock(
+                                tool = tool, width = column, artSize = art,
+                                selected = focusedSection == tool.section,
+                                modifier = focusFor(tool.section),
+                                onFocus = { onFocus(tool.section) },
+                                onClick = { onOpen(tool) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -373,7 +383,7 @@ private fun ToolListSlot(
 ) {
     val palette = LocalMimirPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        FittedText(
+        if (title.isNotBlank()) FittedText(
             title,
             style = MaterialTheme.typography.titleLarge,
             color = palette.text,
