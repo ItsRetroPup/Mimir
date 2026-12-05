@@ -69,6 +69,8 @@ class PlanExecutor(private val context: Context) {
                 is FileOperation.ZipFile -> {
                     val sourceFile = root.findRelative(operation.sourcePath)
                         ?: error("Missing source file: ${operation.sourcePath}")
+                    val bound = pup.app.mimir.domain.StorageBudget.outputBound(sourceFile.length())
+                    StorageGuard(context).requireSpace(root.uri, if (operation.format == RomArchiveFormat.SevenZip) bound else 0, bound)
                     val target = archiveRom(root, sourceFile, operation, cancellation)
                     val sourceBytes = sourceFile.length().coerceAtLeast(0L)
                     originalBytes += sourceBytes
@@ -86,11 +88,14 @@ class PlanExecutor(private val context: Context) {
                         onProgress = onCurrentOperationProgress,
                     )
                     try {
+                        StorageGuard(context).requireSpace(root.uri, 0, conversion.output.length())
                         val target = createFile(root, operation.targetPath)
-                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
-                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            writeBack(conversion.output, output, onCurrentOperationProgress)
-                        }
+                        try {
+                            context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                                requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                                writeBack(conversion.output, output, onCurrentOperationProgress)
+                            }
+                        } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytesBefore = conversion.originalSourcePaths
                             .filterNot { sourcePath ->
                                 operation.sourcePath.endsWith(".cue", ignoreCase = true) &&
@@ -129,11 +134,14 @@ class PlanExecutor(private val context: Context) {
                         onProgress = onCurrentOperationProgress,
                     )
                     try {
+                        StorageGuard(context).requireSpace(root.uri, 0, conversion.output.length())
                         val target = createFile(root, operation.targetPath)
-                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
-                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            writeBack(conversion.output, output, onCurrentOperationProgress)
-                        }
+                        try {
+                            context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                                requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                                writeBack(conversion.output, output, onCurrentOperationProgress)
+                            }
+                        } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytes = sourceSize(root, operation.sourcePath)
                         originalBytes += sourceBytes
                         spaceSavedBytes += sourceBytes - target.length()

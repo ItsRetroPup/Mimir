@@ -42,7 +42,8 @@ class ChdmanRunner(private val context: Context) {
                 ?: error("Missing source image: ${operation.sourcePath}")
             val inputs = sourceFiles(source)
             val inputBytes = inputs.values.sumOf { it.length().coerceAtLeast(0L) }
-            requireCacheSpace(source.name.orEmpty(), inputBytes)
+            val outputBound = pup.app.mimir.domain.StorageBudget.outputBound(inputBytes)
+            StorageGuard(context).requireSpace(root.uri, Math.addExact(inputBytes, outputBound), outputBound)
             val workspace = File(context.cacheDir, "chdman/${UUID.randomUUID()}")
             require(workspace.mkdirs()) { "Unable to prepare CHDMan workspace." }
             try {
@@ -86,7 +87,7 @@ class ChdmanRunner(private val context: Context) {
 
                 // Both live in the cache, so a rename moves the output without a second full copy.
                 val retainedOutput = File(context.cacheDir, "chdman-output-${UUID.randomUUID()}.chd")
-                if (!output.renameTo(retainedOutput)) output.copyTo(retainedOutput, overwrite = true)
+                require(output.renameTo(retainedOutput)) { "Unable to retain CHD output." }
                 ConversionResult(
                     output = retainedOutput,
                     originalSourcePaths = stagedFiles.map { fileName ->
@@ -116,20 +117,6 @@ class ChdmanRunner(private val context: Context) {
                 ?: error("Missing track referenced by ${source.name}: $fileName")
         }
         return files
-    }
-
-    /** The staged copy plus an output that, at worst, is as large as the input. */
-    private fun requireCacheSpace(sourceName: String, inputBytes: Long) {
-        val needed = inputBytes * 2
-        val free = context.cacheDir.usableSpace
-        require(free >= needed) {
-            context.inAppLanguage().getString(
-                R.string.msg_chd_cache_space,
-                sourceName,
-                Formatter.formatShortFileSize(context, needed),
-                Formatter.formatShortFileSize(context, free),
-            )
-        }
     }
 
     private fun copyToWorkspace(

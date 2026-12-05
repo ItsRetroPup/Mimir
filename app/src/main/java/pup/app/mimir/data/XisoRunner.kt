@@ -24,6 +24,7 @@ class XisoRunner(private val context: Context) {
     ): Long {
         val source = root.findRelative(operation.sourcePath)
             ?: error("Missing source image: ${operation.sourcePath}")
+        StorageGuard(context).requireSpace(root.uri, 0, pup.app.mimir.domain.StorageBudget.outputBound(source.length()))
         val sourceName = source.name ?: error("Source image has no name.")
         val parent = source.parentFile ?: error("Unable to access the folder containing ${operation.sourcePath}")
         val tempName = "$sourceName$TEMP_SUFFIX"
