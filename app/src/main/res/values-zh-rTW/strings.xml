@@ -360,4 +360,18 @@
     <string name="stats_saved_value">節省 %1$s</string>
     <string name="stats_since">自 %1$s 起統計</string>
     <string name="stats_space_saved">節省的空間</string>
+    <string name="organizer_layout_title">配置</string>
+    <string name="organizer_layout_hint">選擇多片光碟遊戲在資料夾中的整理方式。範例展示兩片光碟。</string>
+    <string name="tool_xci_to_xcz_description">使用區塊壓縮來壓縮 Switch 卡匣映像檔。</string>
+    <string name="tool_xcz_to_xci_description">解壓縮 Switch 卡匣映像檔。</string>
+    <string name="goal_create_ps4_shortcuts">啟動已安裝的 PS4 遊戲</string>
+    <string name="tool_ps4_shortcuts">PS4 捷徑</string>
+    <string name="tool_ps4_shortcuts_description">搜尋遊戲名稱或輸入 CUSA ID，建立 DPT 捷徑。</string>
+    <string name="tool_switch_description">壓縮或解壓縮 Switch 安裝套件和卡匣映像檔。</string>
+    <string name="goal_organise_library">識別、重新命名並整理 ROM</string>
+    <string name="tool_rom_organiser">ROM 整理</string>
+    <string name="tool_rom_organiser_description">透過 No-Intro 或 Redump DAT 驗證遊戲，並預覽名稱和系統資料夾。</string>
+    <string name="goal_find_duplicates">尋找內容相同的 ROM</string>
+    <string name="tool_duplicates">重複偵測</string>
+    <string name="tool_duplicates_description">比較完整 ROM 和光碟，選擇保留的副本，再移動或刪除已確認的重複項目。</string>
 </resources>

@@ -360,4 +360,18 @@
     <string name="stats_saved_value">%1$s 節約</string>
     <string name="stats_since">%1$s から集計</string>
     <string name="stats_space_saved">節約した容量</string>
+    <string name="organizer_layout_title">配置</string>
+    <string name="organizer_layout_hint">複数ディスクのゲームをフォルダー内にどう配置するか選びます。例では2枚のディスクを示しています。</string>
+    <string name="tool_xci_to_xcz_description">Switchカートリッジイメージをブロック圧縮します。</string>
+    <string name="tool_xcz_to_xci_description">Switchカートリッジイメージを展開します。</string>
+    <string name="goal_create_ps4_shortcuts">インストール済みのPS4ゲームを起動</string>
+    <string name="tool_ps4_shortcuts">PS4ショートカット</string>
+    <string name="tool_ps4_shortcuts_description">タイトルを検索するかCUSA IDを入力し、DPTショートカットを作成します。</string>
+    <string name="tool_switch_description">Switchのパッケージやカートリッジイメージを圧縮・展開します。</string>
+    <string name="goal_organise_library">ROMの識別・名前変更・整理</string>
+    <string name="tool_rom_organiser">ROM整理</string>
+    <string name="tool_rom_organiser_description">No-IntroまたはRedumpのDATでゲームを検証し、名前とシステムフォルダーを確認します。</string>
+    <string name="goal_find_duplicates">内容が同じROMを検索</string>
+    <string name="tool_duplicates">重複検出</string>
+    <string name="tool_duplicates_description">ROMとディスク全体を比較し、残すコピーを選んで確認済みの重複を移動・削除します。</string>
 </resources>

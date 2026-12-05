@@ -430,14 +430,14 @@
         <item quantity="one">Skipped %1$d 3DS ROM that is already compressed.</item>
         <item quantity="other">Skipped %1$d 3DS ROMs that are already compressed.</item>
     </plurals>
-    <string name="tool_xci_to_xcz">XCI to XCZ</string>
+    <string name="tool_xci_to_xcz" translatable="false">XCI to XCZ</string>
     <string name="tool_xci_to_xcz_description">Compress Switch cartridge images with block compression.</string>
-    <string name="tool_xcz_to_xci">XCZ to XCI</string>
+    <string name="tool_xcz_to_xci" translatable="false">XCZ to XCI</string>
     <string name="tool_xcz_to_xci_description">Decompress Switch cartridge images.</string>
     <string name="goal_create_ps4_shortcuts">Launch installed PS4 games</string>
     <string name="tool_ps4_shortcuts">PS4 Shortcuts</string>
     <string name="tool_ps4_shortcuts_description">Find a title or enter a CUSA ID and create a DPT shortcut.</string>
-    <string name="tool_switch">Switch</string>
+    <string name="tool_switch" translatable="false">Switch</string>
     <string name="tool_switch_description">Compress or decompress Switch packages and cartridge images.</string>
     <string name="goal_organise_library">Identify, rename and sort ROMs</string>
     <string name="tool_rom_organiser">ROM Organiser</string>
