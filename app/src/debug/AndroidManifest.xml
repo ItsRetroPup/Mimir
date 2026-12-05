@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="pup.app.mimir.ui.NarrowLayoutTestActivity" android:exported="false" />
+        <provider android:name="pup.app.mimir.data.FixtureDocumentsProvider"
+            android:authorities="${applicationId}.fixtures" android:exported="true"
+            android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
+    </application>
+</manifest>
