@@ -7,6 +7,19 @@ import org.junit.Test
 
 class NativeConverterPlannerTest {
     @Test
+    fun cartridgeConversionsPreserveNamesAndDetectConflicts() {
+        val entries = listOf(RomEntry("switch/Game.XCI", "Game.XCI"), RomEntry("switch/Game.xcz", "Game.xcz"))
+        val compressed = NativeConverterPlanner.buildPlan(entries, ConverterTool.XciXcz)
+        assertEquals("switch/Game.xcz", compressed.changes.single().detailPath)
+        assertTrue(compressed.changes.single().targetAlreadyExists)
+        val expanded = NativeConverterPlanner.buildPlan(entries, ConverterTool.XczXci)
+        assertEquals("switch/Game.XCI", expanded.changes.single().detailPath)
+        assertTrue(expanded.changes.single().targetAlreadyExists)
+        assertTrue(ConverterTool.XciXcz.needsProdKeys)
+        assertTrue(ConverterTool.XczXci.needsProdKeys)
+    }
+
+    @Test
     fun buildsRvzTargetsAndMarksExistingOutputForOverwrite() {
         val plan = NativeConverterPlanner.buildPlan(
             entries = listOf(

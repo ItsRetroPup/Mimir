@@ -98,6 +98,22 @@ enum class ConverterTool(
         backend = ConverterBackend.EmbeddedPython,
         badge = "NSZ",
     ),
+    XciXcz(
+        displayName = "XCI to XCZ",
+        sourceExtensions = setOf("xci"),
+        outputExtension = "xcz",
+        folderAliases = setOf("switch", "nsw", "nintendo switch", "nintendo - nintendo switch"),
+        backend = ConverterBackend.EmbeddedPython,
+        badge = "XCZ",
+    ),
+    XczXci(
+        displayName = "XCZ to XCI",
+        sourceExtensions = setOf("xcz"),
+        outputExtension = "xci",
+        folderAliases = setOf("switch", "nsw", "nintendo switch", "nintendo - nintendo switch"),
+        backend = ConverterBackend.EmbeddedPython,
+        badge = "XCI",
+    ),
     XboxXiso(
         displayName = "Xbox XISO",
         sourceExtensions = setOf("iso"),
@@ -115,7 +131,7 @@ enum class ConverterTool(
     val canDeleteOriginals: Boolean get() = !replacesSource
 
     /** True when the tool needs the user's imported prod.keys: both Switch NSZ converters do. */
-    val needsProdKeys: Boolean get() = this == NszNsp || this == NspNsz
+    val needsProdKeys: Boolean get() = backend == ConverterBackend.EmbeddedPython
 }
 
 enum class ChdDiscType(

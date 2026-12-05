@@ -38,7 +38,7 @@ data class UsageStats(
         /** The tools Stats tracks: RomZipper and the compressing converters (NSP to NSZ included). NSZ to NSP decompresses, so it is left out. */
         fun savesSpace(mode: ToolMode, converter: ConverterTool?): Boolean = when (mode) {
             ToolMode.RomZipper -> true
-            ToolMode.Converter -> converter != null && converter != ConverterTool.NszNsp
+            ToolMode.Converter -> converter != null && converter !in setOf(ConverterTool.NszNsp, ConverterTool.XczXci)
             else -> false
         }
     }
