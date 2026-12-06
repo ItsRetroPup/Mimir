@@ -8,6 +8,8 @@ import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RelativePaths
 import pup.app.mimir.domain.RomArchiveFormat
+import pup.app.mimir.domain.StoragePeak
+import pup.app.mimir.domain.StorageStep
 import java.io.File
 import java.io.OutputStream
 
@@ -167,30 +169,37 @@ class PlanExecutor(private val context: Context) {
         ExecutionResult(completedOperations = plan.operations.size, stopped = false, spaceSavedBytes = spaceSavedBytes, originalBytes = originalBytes)
     }
 
+    /**
+     * Early warning before anything is touched. Operations run one at a time, so the queue needs the
+     * peak amount in use at one moment, not the sum of every operation's worst case; sources that are
+     * deleted or replaced hand their space back as the queue advances. Each operation re-checks its
+     * own needs when it starts.
+     */
     private fun preflightStorage(root: DocumentFile, plan: OperationPlan) {
-        var peakCache = 0L
-        var outputs = 0L
-        plan.operations.forEach { operation ->
+        val steps = plan.operations.mapNotNull { operation ->
             val source = when (operation) {
                 is FileOperation.ConvertWithTool -> operation.sourcePath
                 is FileOperation.ConvertToChd -> operation.sourcePath
                 is FileOperation.ZipFile -> operation.sourcePath
-                else -> return@forEach
+                else -> return@mapNotNull null
             }
             val input = if (operation is FileOperation.ConvertToChd) chdmanRunner.inputBytes(root, source) else sourceSize(root, source)
             val output = pup.app.mimir.domain.StorageBudget.outputBound(input)
-            val cache = when (operation) {
-                is FileOperation.ConvertWithTool -> if (operation.tool.replacesSource) 0L else Math.addExact(input, output)
-                is FileOperation.ConvertToChd -> Math.addExact(input, output)
-                is FileOperation.ZipFile -> if (operation.format == RomArchiveFormat.SevenZip) output else 0L
-                else -> 0L
+            when (operation) {
+                is FileOperation.ConvertWithTool ->
+                    if (operation.tool.replacesSource) StorageStep(0L, output, freedBytes = input)
+                    else StorageStep(Math.addExact(input, output), output, freedBytes = if (operation.deleteOriginalFile) input else 0L)
+                is FileOperation.ConvertToChd ->
+                    StorageStep(Math.addExact(input, output), output, freedBytes = if (operation.deleteOriginalFiles) input else 0L)
+                is FileOperation.ZipFile ->
+                    StorageStep(if (operation.format == RomArchiveFormat.SevenZip) output else 0L, output, freedBytes = input)
+                else -> null
             }
-            peakCache = maxOf(peakCache, cache)
-            outputs = Math.addExact(outputs, output)
         }
+        val need = StoragePeak.of(steps)
         // Compressed Switch outputs receive a precise expanded-size check after header inspection,
         // before the backend starts. This initial pass checks queue growth and staging capacity.
-        StorageGuard(context).requireSpace(root.uri, peakCache, outputs)
+        StorageGuard(context).requireSpace(root.uri, need.cacheBytes, need.destinationBytes)
     }
 
     private fun archiveRom(
