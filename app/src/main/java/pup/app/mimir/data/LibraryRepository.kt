@@ -40,14 +40,26 @@ internal class LibraryRepository(private val context: Context) {
     }
     fun saveDat(bytes: ByteArray, source: String) {
         val parsed = bytes.inputStream().use { DatXml.read(it, source) }
-        val stem = LibraryNaming.safeName(parsed.system).take(120)
+        val provider = DatStorageKey.provider(bytes, source)
+        val stem = DatStorageKey.stem(provider, parsed.system)
         val temp = File(datDirectory, "${UUID.randomUUID()}.tmp")
         try {
             temp.writeBytes(bytes)
             val target = File(datDirectory, "$stem.dat")
             require(temp.renameTo(target)) { "Unable to save DAT." }
             File(datDirectory, "$stem.source").writeText(source)
+            removeLegacyCopy(parsed.system, provider)
         } finally { temp.delete() }
+    }
+    /** Older versions stored DATs as "<system>.dat". Drop that copy once a DAT from the same provider replaces it. */
+    private fun removeLegacyCopy(system: String, provider: String) {
+        val legacy = DatStorageKey.legacyStem(system)
+        val file = File(datDirectory, "$legacy.dat").takeIf { it.isFile } ?: return
+        val source = File(datDirectory, "$legacy.source").takeIf { it.isFile }?.readText().orEmpty()
+        val head = file.inputStream().use { it.readNBytes(4096) }
+        if (DatStorageKey.provider(head, source) == provider) {
+            file.delete(); File(datDirectory, "$legacy.source").delete()
+        }
     }
     /** Opens a Redump URL and follows redirects by hand, so every hop is checked against [RedumpUrlPolicy]. */
     private fun openRedump(start: java.net.URL): java.net.HttpURLConnection {
