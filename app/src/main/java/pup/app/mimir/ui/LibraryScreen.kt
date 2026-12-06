@@ -56,7 +56,10 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
             }
         }
         if (state.busy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.progressTotal > 0) {
+                LinearProgressIndicator(progress = { state.progressDone / state.progressTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
+                Text("${state.progressDone} of ${state.progressTotal} files", color = palette.textMuted)
+            } else LinearProgressIndicator(Modifier.fillMaxWidth())
             OutlinedButton(onClick = model::stop) { Text("Stop") }
         } else {
             InkButton(onClick = model::scan, enabled = state.folder != null && state.dats.isNotEmpty()) { Text("Scan library") }

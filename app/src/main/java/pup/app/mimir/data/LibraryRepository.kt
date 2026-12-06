@@ -3,6 +3,7 @@ package pup.app.mimir.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import pup.app.mimir.domain.*
 import java.io.File
@@ -113,20 +114,49 @@ internal class LibraryRepository(private val context: Context) {
         }
         return output.toByteArray()
     }
-    fun scan(rootUri: Uri, deep: Boolean, force: Boolean = false, checkActive: () -> Unit, progress: (String) -> Unit): LibraryScan {
-        val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
-        val files = linkedMapOf<String, DocumentFile>()
-        fun walk(folder: DocumentFile, prefix: String) {
-            checkActive()
-            folder.listFiles().sortedBy { it.name }.forEach { child ->
-                checkActive()
-                val name = child.name ?: return@forEach
-                if (name.startsWith('.')) return@forEach
-                val path = RelativePaths.join(prefix, name)
-                if (child.isDirectory) walk(child, path) else files[path] = child
+    /** One file as the folder listing reported it: no further storage queries were needed to learn this. */
+    internal data class ListedFile(val path: String, val uri: Uri, val name: String, val size: Long, val modified: Long)
+
+    /**
+     * Lists a folder with a single query that returns every child's name, type, size and date.
+     * DocumentFile asks the storage provider again for each of those on each file, which on a big
+     * library or an SD card meant tens of thousands of slow round trips before any hashing started.
+     */
+    private fun listFolder(treeUri: Uri, folderId: String, prefix: String, files: MutableMap<String, ListedFile>, checkActive: () -> Unit) {
+        checkActive()
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        class Child(val id: String, val name: String, val mime: String, val size: Long, val modified: Long)
+        val children = context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId), columns, null, null, null)?.use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0) ?: continue
+                    val name = cursor.getString(1) ?: continue
+                    add(Child(id, name, cursor.getString(2).orEmpty(), if (cursor.isNull(3)) 0L else cursor.getLong(3), if (cursor.isNull(4)) 0L else cursor.getLong(4)))
+                }
             }
+        }.orEmpty().sortedBy { it.name }
+        children.forEach { child ->
+            checkActive()
+            if (child.name.startsWith('.')) return@forEach
+            val path = RelativePaths.join(prefix, child.name)
+            if (child.mime == DocumentsContract.Document.MIME_TYPE_DIR) listFolder(treeUri, child.id, path, files, checkActive)
+            else files[path] = ListedFile(path, DocumentsContract.buildDocumentUriUsingTree(treeUri, child.id), child.name, child.size, child.modified)
         }
-        walk(root, "")
+    }
+    /** Current size and modified time in one query, or null if the file is gone. */
+    internal fun liveStamp(uri: Uri): Pair<Long, Long>? = runCatching {
+        context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) (if (cursor.isNull(0)) 0L else cursor.getLong(0)) to (if (cursor.isNull(1)) 0L else cursor.getLong(1)) else null
+        }
+    }.getOrNull()
+
+    fun scan(rootUri: Uri, deep: Boolean, force: Boolean = false, checkActive: () -> Unit, progress: (String) -> Unit, counts: (done: Int, total: Int) -> Unit = { _, _ -> }): LibraryScan {
+        val rootId = if (DocumentsContract.isDocumentUri(context, rootUri)) DocumentsContract.getDocumentId(rootUri) else DocumentsContract.getTreeDocumentId(rootUri)
+        val files = linkedMapOf<String, ListedFile>()
+        listFolder(rootUri, rootId, "", files, checkActive)
         val references = files.filterKeys { it.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u") }
             .mapValues { (_, file) -> requireNotNull(context.contentResolver.openInputStream(file.uri)).use { String(readLimited(it), Charsets.UTF_8) } }
         val descriptorTracks = references.filterKeys { !it.endsWith(".m3u", true) }.mapValues { (path, text) ->
@@ -134,22 +164,31 @@ internal class LibraryRepository(private val context: Context) {
         }
         val claimed = descriptorTracks.values.flatten().toSet()
         val games = mutableListOf<LibraryGame>()
+        val total = files.size - files.keys.count { it in claimed }
+        var done = 0
+        counts(0, total)
         files.forEach { (path, file) ->
             checkActive()
             if (path in claimed) return@forEach
             progress(path)
+            counts(++done, total)
             val extension = path.substringAfterLast('.').lowercase()
             if (extension in setOf("m3u", "txt", "xml", "dat", "png", "jpg", "sbi", "dkey", "dpt", "psvita")) return@forEach
             val tracks = descriptorTracks[path]
             val paths = if (tracks != null) listOf(path) + tracks else listOf(path)
-            val scanStamp = file.length() to file.lastModified()
+            val scanStamp = file.size to file.modified
+            // Only files whose bytes were read need re-checking: a cached answer cannot be half-read.
+            var read = false
+            val onRead = { read = true }
+            fun ensureUnchanged(message: String) { if (read) require(liveStamp(file.uri) == scanStamp) { message } }
             val game = try {
                 val result = when {
                     extension in setOf("chd", "rvz") -> if (deep) {
-                        val contents = if (force) null else cache.read(file, "deep:$extension")
-                        val verified = contents ?: DeepDiscScanner(context).scan(file, extension, rootUri, checkActive, progress).also {
-                            require(scanStamp == (file.length() to file.lastModified())) { "File changed during deep scan. Scan again." }
-                            cache.write(file, "deep:$extension", it)
+                        val contents = if (force) null else cache.read(file.uri, file.size, file.modified, "deep:$extension")
+                        val verified = contents ?: DeepDiscScanner(context).scan(requireNotNull(DocumentFile.fromSingleUri(context, file.uri)), extension, rootUri, checkActive, progress).also {
+                            read = true
+                            ensureUnchanged("File changed during deep scan. Scan again.")
+                            cache.write(file.uri, file.size, file.modified, "deep:$extension", it)
                         }
                         LibraryGame(path, listOf(path), verified)
                     } else LibraryGame(path, listOf(path), emptyList(), warning = "Enable deep scan to verify compressed discs")
@@ -159,10 +198,11 @@ internal class LibraryRepository(private val context: Context) {
                         LibraryGame(path, paths, hashes, references[path])
                     }
                     extension == "zip" -> {
-                        val cached = if (force) null else cache.read(file, "zip-disc-v2")
+                        val cached = if (force) null else cache.read(file.uri, file.size, file.modified, "zip-disc-v2")
                         val contents = cached?.toMutableList() ?: mutableListOf()
                         val descriptors = linkedMapOf<String, String>()
                         if (cached == null) requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
+                            read = true
                             while (true) {
                                 checkActive()
                                 val entry = zip.nextEntry ?: break
@@ -185,15 +225,15 @@ internal class LibraryRepository(private val context: Context) {
                             contents.clear(); contents.addAll(ordered)
                         }
                         if (cached == null) {
-                            require(scanStamp == (file.length() to file.lastModified())) { "Archive changed during scan. Scan again." }
-                            cache.write(file, "zip-disc-v2", contents)
+                            ensureUnchanged("Archive changed during scan. Scan again.")
+                            cache.write(file.uri, file.size, file.modified, "zip-disc-v2", contents)
                         }
                         LibraryGame(path, listOf(path), contents)
                     }
-                    extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive, force))))
+                    extension in RAW_EXTENSIONS -> LibraryGame(path, listOf(path), listOf(LibraryContent(path, fingerprint(file, checkActive, force, onRead))))
                     else -> LibraryGame(path, listOf(path), emptyList(), warning = "Unsupported format: .$extension")
                 }
-                require(scanStamp == (file.length() to file.lastModified())) { "File changed during scan. Scan again." }
+                ensureUnchanged("File changed during scan. Scan again.")
                 result
             } catch (error: Exception) {
                 checkActive()
@@ -201,15 +241,16 @@ internal class LibraryRepository(private val context: Context) {
             }
             games += game
         }
-        return LibraryScan(games, files.mapValues { it.value.uri }, files.mapValues { it.value.length() to it.value.lastModified() }, references)
+        counts(total, total)
+        return LibraryScan(games, files.mapValues { it.value.uri }, files.mapValues { it.value.size to it.value.modified }, references)
     }
-    fun fingerprint(file: DocumentFile, checkActive: () -> Unit, force: Boolean = false): RomFingerprint {
+    internal fun fingerprint(file: ListedFile, checkActive: () -> Unit, force: Boolean = false, onRead: () -> Unit = {}): RomFingerprint {
         checkActive()
-        if (!force) cache.read(file, "raw")?.singleOrNull()?.let { return it.hash }
-        val stamp = file.length() to file.lastModified()
+        if (!force) cache.read(file.uri, file.size, file.modified, "raw")?.singleOrNull()?.let { return it.hash }
+        onRead()
         val hash = requireNotNull(context.contentResolver.openInputStream(file.uri)).use { RomFingerprint.read(it, checkActive) }
-        require(stamp == (file.length() to file.lastModified())) { "File changed during hashing. Scan again." }
-        cache.write(file, "raw", listOf(LibraryContent("", hash)))
+        require(liveStamp(file.uri) == file.size to file.modified) { "File changed during hashing. Scan again." }
+        cache.write(file.uri, file.size, file.modified, "raw", listOf(LibraryContent("", hash)))
         return hash
     }
 
@@ -341,9 +382,9 @@ internal class LibraryRepository(private val context: Context) {
         return selected.size
     }
     internal fun checkStamp(scan: LibraryScan, path: String) {
-        val file = requireNotNull(DocumentFile.fromSingleUri(context, requireNotNull(scan.files[path]))) { "Missing source: $path" }
+        val live = liveStamp(requireNotNull(scan.files[path]) { "Missing source: $path" }) ?: error("File changed since scan: $path. Scan again.")
         val stamp = requireNotNull(scan.stamps[path])
-        require(file.exists() && file.length() == stamp.first && (stamp.second == 0L || file.lastModified() == stamp.second)) { "File changed since scan: $path. Scan again." }
+        require(live.first == stamp.first && (stamp.second == 0L || live.second == stamp.second)) { "File changed since scan: $path. Scan again." }
     }
     internal fun copyVerified(source: DocumentFile, target: DocumentFile, checkActive: () -> Unit) {
         val original = requireNotNull(context.contentResolver.openInputStream(source.uri)).use { input ->
@@ -354,7 +395,8 @@ internal class LibraryRepository(private val context: Context) {
                 digest.digest()
             }
         }
-        val actual = fingerprint(target, checkActive, force = true).sha256
+        val stamp = liveStamp(target.uri) ?: error("Copy verification failed. Original was kept.")
+        val actual = fingerprint(ListedFile("", target.uri, target.name.orEmpty(), stamp.first, stamp.second), checkActive, force = true).sha256
         require(original.joinToString("") { "%02x".format(it) } == actual) { "Copy verification failed. Original was kept." }
     }
     internal fun create(root: DocumentFile, path: String): DocumentFile {

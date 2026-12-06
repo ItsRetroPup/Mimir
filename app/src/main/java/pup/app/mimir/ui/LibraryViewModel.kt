@@ -18,6 +18,7 @@ internal data class LibraryState(
     val selected: Set<String> = emptySet(), val busy: Boolean = false, val status: String = "",
     val sort: Boolean = false, val esDe: Boolean = true, val deep: Boolean = false,
     val sources: List<Pair<String, String>> = emptyList(),
+    val progressDone: Int = 0, val progressTotal: Int = 0,
 )
 internal class LibraryViewModel(application: Application) : AndroidViewModel(application) {
     val state = MutableStateFlow(LibraryState())
@@ -55,7 +56,8 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private fun scanInternal(force: Boolean) = runJob {
         val current = state.value
         val root = requireNotNull(current.folder) { "Choose a ROM folder first." }
-        val scan = repository.scan(root, current.deep, force, ::checkActive) { path -> state.update { it.copy(status = "Scanning: $path") } }
+        val scan = repository.scan(root, current.deep, force, ::checkActive, { path -> state.update { it.copy(status = "Scanning: $path") } },
+            { done, total -> state.update { it.copy(progressDone = done, progressTotal = total) } })
         val matcher = DatMatcher(current.dats.map { it.catalogue })
         val matches = scan.games.map { checkActive(); matcher.match(it) }
         state.update { it.copy(scan = scan, matches = matches, selected = emptySet(), status = "${matches.count { it.matched != null }} verified · ${matches.count { it.matched == null }} unmatched or unsupported") }
@@ -84,7 +86,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     fun runJob(block: () -> Unit) {
         if (state.value.busy) return
         stopped.set(false)
-        state.update { it.copy(busy = true, status = "") }
+        state.update { it.copy(busy = true, status = "", progressDone = 0, progressTotal = 0) }
         viewModelScope.launch(Dispatchers.IO) {
             try { block() }
             catch (error: Exception) { state.update { it.copy(status = error.message ?: "Library operation failed") } }

@@ -40,7 +40,13 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
             InkButton(onClick = model::scan, enabled = !state.busy && state.folder != null) { Text("Find duplicates") }
             TextButton(onClick = model::fullScan, enabled = !state.busy && state.folder != null) { Text("Full rescan (ignore cache)") }
         }
-        if (state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); OutlinedButton(onClick = model::stop) { Text("Stop") } }
+        if (state.busy) {
+            if (state.progressTotal > 0) {
+                LinearProgressIndicator(progress = { state.progressDone / state.progressTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
+                Text("${state.progressDone} of ${state.progressTotal} files", color = palette.textMuted)
+            } else LinearProgressIndicator(Modifier.fillMaxWidth())
+            OutlinedButton(onClick = model::stop) { Text("Stop") }
+        }
         if (state.status.isNotBlank()) Text(state.status, color = palette.text)
         if (state.scan != null && groups.isEmpty()) Text("No confirmed exact duplicates found. Unsupported or unreadable files are excluded.", color = palette.text)
         groups.forEach { group ->
@@ -70,7 +76,7 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
             confirm = null
             model.runJob {
                 val root = requireNotNull(state.folder)
-                val fresh = model.repository.scan(root, state.deep, true, model::checkActive) { path -> model.state.value = model.state.value.copy(status = "Verifying: $path") }
+                val fresh = model.repository.scan(root, state.deep, true, model::checkActive, { path -> model.state.value = model.state.value.copy(status = "Verifying: $path") })
                 val replacements = DuplicateDetector.replacements(DuplicateDetector.groups(fresh.games), keep, chosen)
                 val count = model.repository.cleanDuplicates(root, fresh, replacements, folder, model::checkActive)
                 model.state.value = model.state.value.copy(scan = null, matches = emptyList(), status = "Cleaned up $count duplicate copies. Keepers preserved.")
