@@ -48,6 +48,10 @@ enum class ToolArt {
     TrimmedDisc,
     /** ROM Patcher: a cartridge with a bandage stuck across its label. */
     PatchedCart,
+    /** ROM Organiser: a folder with a verified tick, for games identified against a DAT. */
+    VerifiedFolder,
+    /** PS4 shortcuts: a tall game case with a play mark. */
+    GameCase,
 }
 
 /** A tool's ink in the night and daylight palettes. */
@@ -98,6 +102,8 @@ internal fun SaveBlockArt(
             ToolArt.PressedSwitchCart -> pressedSwitchCart(ink)
             ToolArt.TrimmedDisc -> trimmedDisc(ink, hole)
             ToolArt.PatchedCart -> patchedCart(ink)
+            ToolArt.VerifiedFolder -> verifiedFolder(ink)
+            ToolArt.GameCase -> gameCase(ink)
         }
     }
 }
@@ -343,4 +349,42 @@ private fun DrawScope.patchedCart(ink: Color) {
             drawCircle(holes, bh * 0.08f, Offset(topLeft.x + bw * f, pivot.y))
         }
     }
+}
+
+private fun DrawScope.verifiedFolder(ink: Color) {
+    val w = size.width * 0.66f
+    val h = size.height * 0.5f
+    val rect = Rect(center.x - w / 2 - w * 0.04f, center.y - h / 2 - h * 0.08f, center.x + w / 2 - w * 0.04f, center.y + h / 2 - h * 0.08f)
+    folder(rect, ink)
+    // The verified tick: a light badge on the folder's lower corner.
+    val r = size.width * 0.17f
+    val badge = Offset(rect.right - r * 0.2f, rect.bottom - r * 0.1f)
+    drawCircle(shade(ink, 0.5f), r, badge + Offset(0f, r * 0.1f))
+    drawCircle(light(ink, 0.88f), r, badge)
+    val tick = Path().apply {
+        moveTo(badge.x - r * 0.45f, badge.y + r * 0.02f)
+        lineTo(badge.x - r * 0.12f, badge.y + r * 0.36f)
+        lineTo(badge.x + r * 0.5f, badge.y - r * 0.34f)
+    }
+    drawPath(tick, shade(ink, 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.24f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+}
+
+private fun DrawScope.gameCase(ink: Color) {
+    val w = size.width * 0.44f
+    val h = size.height * 0.62f
+    val rect = Rect(center.x - w / 2, center.y - h / 2, center.x + w / 2, center.y + h / 2)
+    card(rect, ink, corner = w * 0.1f, notch = w * 0.001f)
+    // The case spine down the left edge.
+    drawRoundRect(shade(ink, 0.3f), rect.topLeft, Size(w * 0.14f, h), CornerRadius(w * 0.08f))
+    val art = Rect(rect.left + w * 0.26f, rect.top + h * 0.1f, rect.right - w * 0.1f, rect.top + h * 0.62f)
+    drawRoundRect(light(ink, 0.78f), art.topLeft, art.size, CornerRadius(art.width * 0.08f))
+    val play = Path().apply {
+        moveTo(art.left + art.width * 0.36f, art.top + art.height * 0.28f)
+        lineTo(art.left + art.width * 0.36f, art.bottom - art.height * 0.28f)
+        lineTo(art.left + art.width * 0.7f, art.center.y)
+        close()
+    }
+    drawPath(play, shade(ink, 0.3f))
+    val line = shade(ink, 0.35f)
+    drawRoundRect(line, Offset(rect.left + w * 0.26f, rect.bottom - h * 0.2f), Size(w * 0.55f, h * 0.06f), CornerRadius(h * 0.03f))
 }

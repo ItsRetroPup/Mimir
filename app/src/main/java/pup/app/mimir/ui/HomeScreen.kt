@@ -101,7 +101,7 @@ internal val utilities = listOf(
     ),
     ToolEntry(
         R.string.goal_organise_library, R.string.tool_rom_organiser, R.string.tool_rom_organiser_description,
-        ToolMode.VitaAppIds, AppSection.Library, art = ToolArt.Folders,
+        ToolMode.VitaAppIds, AppSection.Library, art = ToolArt.VerifiedFolder,
         ink = ToolInk(Color(0xFF34D399), Color(0xFF087A53)), reads = "ROMs + DATs", writes = "Names + folders",
     ),
     ToolEntry(
@@ -111,7 +111,7 @@ internal val utilities = listOf(
     ),
     ToolEntry(
         R.string.goal_create_ps4_shortcuts, R.string.tool_ps4_shortcuts, R.string.tool_ps4_shortcuts_description,
-        ToolMode.VitaAppIds, AppSection.Ps4, art = ToolArt.VitaCard,
+        ToolMode.VitaAppIds, AppSection.Ps4, art = ToolArt.GameCase,
         ink = ToolInk(Color(0xFF5B95FF), Color(0xFF2558D0)), reads = "CUSA IDs", writes = ".dpt",
     ),
     ToolEntry(
@@ -226,7 +226,7 @@ private fun groupTools(tools: List<ToolEntry>): List<Pair<Int?, List<ToolEntry>>
 private val SLOT_GAP = 14.dp
 private val SLOT_INNER_GAP = 6.dp
 private val BLOCK_LABEL_GAP = 4.dp
-private val GRID_BLOCK_ART = 96.dp
+private val GRID_BLOCK_ART = 68.dp
 private val FORMAT_LABEL_MIN = 64.dp
 
 /**
@@ -334,7 +334,7 @@ internal fun HomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                slots(Modifier.fillMaxWidth(), Dp.Infinity)
+                slots(Modifier.fillMaxWidth(), GRID_BLOCK_ART)
                 info(Modifier.fillMaxWidth())
             }
         }
@@ -359,7 +359,8 @@ private fun MemorySlot(
             val gap = 10.dp
             // Each block owns an equal share of the row, so its name has the full column even when the
             // art is kept small to fit the screen height.
-            val columns = if (maxWidth < 400.dp) 3 else 4
+            // As many columns as fit the art plus a little room for the name, but never fewer than three.
+            val columns = ((maxWidth + gap) / (cellMax + 14.dp + gap)).toInt().coerceIn(3, 6)
             val column = (maxWidth - gap * (columns - 1)) / columns
             val art = minOf(column, cellMax)
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
