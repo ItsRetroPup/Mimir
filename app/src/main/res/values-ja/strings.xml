@@ -384,4 +384,7 @@
     <string name="library_sources_open_redump">Redump のダウンロードを開く</string>
     <string name="library_sources_load_redump">Redump のシステムを読み込む</string>
     <string name="library_sources_done">完了</string>
+    <string name="home_group_convert">圧縮と変換</string>
+    <string name="home_group_organise">整理</string>
+    <string name="home_group_create">ショートカットとパッチ</string>
 </resources>

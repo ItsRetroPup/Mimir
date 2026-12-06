@@ -472,4 +472,7 @@
     <string name="library_sources_open_redump">Ouvrir les téléchargements Redump</string>
     <string name="library_sources_load_redump">Charger les systèmes Redump</string>
     <string name="library_sources_done">Terminé</string>
+    <string name="home_group_convert">Compresser et convertir</string>
+    <string name="home_group_organise">Organiser</string>
+    <string name="home_group_create">Raccourcis et correctifs</string>
 </resources>

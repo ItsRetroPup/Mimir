@@ -384,4 +384,7 @@
     <string name="library_sources_open_redump">Redump 다운로드 열기</string>
     <string name="library_sources_load_redump">Redump 시스템 불러오기</string>
     <string name="library_sources_done">완료</string>
+    <string name="home_group_convert">압축 및 변환</string>
+    <string name="home_group_organise">정리</string>
+    <string name="home_group_create">바로가기 및 패치</string>
 </resources>

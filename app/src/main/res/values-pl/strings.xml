@@ -474,4 +474,7 @@
     <string name="library_sources_open_redump">Otwórz pobieranie Redump</string>
     <string name="library_sources_load_redump">Wczytaj systemy Redump</string>
     <string name="library_sources_done">Gotowe</string>
+    <string name="home_group_convert">Kompresja i konwersja</string>
+    <string name="home_group_organise">Porządkowanie</string>
+    <string name="home_group_create">Skróty i łatki</string>
 </resources>

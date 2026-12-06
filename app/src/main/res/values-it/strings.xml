@@ -436,4 +436,7 @@
     <string name="library_sources_open_redump">Apri i download di Redump</string>
     <string name="library_sources_load_redump">Carica i sistemi Redump</string>
     <string name="library_sources_done">Fatto</string>
+    <string name="home_group_convert">Comprimi e converti</string>
+    <string name="home_group_organise">Organizza</string>
+    <string name="home_group_create">Collegamenti e patch</string>
 </resources>

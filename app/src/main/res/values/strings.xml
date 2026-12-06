@@ -455,4 +455,7 @@
     <string name="library_sources_open_redump">Open Redump downloads</string>
     <string name="library_sources_load_redump">Load Redump systems</string>
     <string name="library_sources_done">Done</string>
+    <string name="home_group_convert">Compress &amp; convert</string>
+    <string name="home_group_organise">Organise</string>
+    <string name="home_group_create">Shortcuts &amp; patching</string>
 </resources>

@@ -384,4 +384,7 @@
     <string name="library_sources_open_redump">打开 Redump 下载页</string>
     <string name="library_sources_load_redump">加载 Redump 系统</string>
     <string name="library_sources_done">完成</string>
+    <string name="home_group_convert">压缩与转换</string>
+    <string name="home_group_organise">整理</string>
+    <string name="home_group_create">快捷方式与补丁</string>
 </resources>

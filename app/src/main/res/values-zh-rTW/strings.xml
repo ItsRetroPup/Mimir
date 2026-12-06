@@ -384,4 +384,7 @@
     <string name="library_sources_open_redump">開啟 Redump 下載頁</string>
     <string name="library_sources_load_redump">載入 Redump 系統</string>
     <string name="library_sources_done">完成</string>
+    <string name="home_group_convert">壓縮與轉換</string>
+    <string name="home_group_organise">整理</string>
+    <string name="home_group_create">捷徑與修補</string>
 </resources>

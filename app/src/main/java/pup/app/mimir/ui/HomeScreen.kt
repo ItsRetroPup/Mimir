@@ -207,10 +207,26 @@ internal fun toolFor(section: AppSection): ToolEntry? = (utilities + spaceSavers
  * shorter slot just ends early; it draws no empty placeholder blocks.
  */
 private val SLOT_CELLS = maxOf(utilities.size, spaceSavers.size)
+
+/** The home tools in the groups they appear under, by what you are trying to do. */
+private val homeGroups: List<Pair<Int, Set<AppSection>>> = listOf(
+    R.string.home_group_convert to setOf(AppSection.Zipper, AppSection.ChdMan, AppSection.Rvz, AppSection.Zcci, AppSection.Xiso, AppSection.Switch),
+    R.string.home_group_organise to setOf(AppSection.Library, AppSection.Organizer, AppSection.EsDeSystems),
+    R.string.home_group_create to setOf(AppSection.Vita, AppSection.Ps4, AppSection.Patcher),
+)
+
+/** [tools] split under their group headings. A list that is not the home list (Switch) stays one group, with no heading. */
+private fun groupTools(tools: List<ToolEntry>): List<Pair<Int?, List<ToolEntry>>> {
+    if (tools.none { tool -> homeGroups.any { tool.section in it.second } }) return listOf(null to tools)
+    val grouped = homeGroups.map { (title, sections) -> title to tools.filter { it.section in sections } }.filter { it.second.isNotEmpty() }.toMutableList()
+    val leftover = tools.filter { tool -> homeGroups.none { tool.section in it.second } }
+    if (leftover.isNotEmpty()) grouped[grouped.lastIndex] = grouped.last().let { it.first to it.second + leftover }
+    return grouped
+}
 private val SLOT_GAP = 14.dp
 private val SLOT_INNER_GAP = 6.dp
 private val BLOCK_LABEL_GAP = 4.dp
-private val MIN_BLOCK_ART = 40.dp
+private val GRID_BLOCK_ART = 96.dp
 private val FORMAT_LABEL_MIN = 64.dp
 
 /**
@@ -248,12 +264,6 @@ internal fun HomeScreen(
             .then(if (section == returnSection) Modifier.focusRequester(returnFocus) else Modifier)
             .then(if (section == focusedSection) Modifier.focusRequester(viewFocus) else Modifier)
     }
-    // Room for a slot title and two lines of block name at the current font scale, so a larger
-    // system font shrinks the blocks instead of clipping the names.
-    val typography = MaterialTheme.typography
-    val density = LocalDensity.current
-    val slotTitleHeight = with(density) { typography.titleLarge.lineHeight.toDp() }
-    val blockLabelHeight = with(density) { (typography.labelMedium.lineHeight * 2).toDp() } + BLOCK_LABEL_GAP
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val slots: @Composable (Modifier, Dp) -> Unit = { slotModifier, cellMax ->
@@ -263,7 +273,8 @@ internal fun HomeScreen(
                     .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(SLOT_GAP),
             ) {
-                listOf("" to availableTools).forEach { (title, tools) ->
+                groupTools(availableTools).forEach { (titleRes, tools) ->
+                    val title = titleRes?.let { stringResource(it) }.orEmpty()
                     if (listView) {
                         ToolListSlot(
                             title = title,
@@ -301,15 +312,13 @@ internal fun HomeScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                BoxWithConstraints(
+                Box(
                     Modifier
                         .weight(0.6f)
                         .fillMaxHeight(),
                 ) {
-                    // Both slots fit the screen without scrolling: size cells from the height too.
-                    val byHeight = ((maxHeight - SLOT_GAP - (slotTitleHeight + SLOT_INNER_GAP + blockLabelHeight) * 2) / 2)
-                        .coerceAtLeast(MIN_BLOCK_ART)
-                    slots(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), byHeight)
+                    // Groups scroll, so cells keep a comfortable size instead of shrinking to fit one screen.
+                    slots(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), GRID_BLOCK_ART)
                 }
                 info(
                     Modifier
@@ -345,12 +354,7 @@ private fun MemorySlot(
     val palette = LocalMimirPalette.current
     val sorted = sortedByName(tools)
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        if (title.isNotBlank()) FittedText(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.text,
-            minScale = 0.75f,
-        )
+        if (title.isNotBlank()) GroupHeader(title)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 10.dp
             // Each block owns an equal share of the row, so its name has the full column even when the
@@ -377,6 +381,13 @@ private fun MemorySlot(
     }
 }
 
+/** A group's heading, in the label style that sits above its tools. */
+@Composable
+private fun GroupHeader(title: String) {
+    val palette = LocalMimirPalette.current
+    FittedText(title, style = MaterialTheme.typography.titleMedium, color = palette.textMuted, minScale = 0.75f, modifier = Modifier.padding(top = 6.dp))
+}
+
 /** A slot in list view: its title, then one full-width row per tool, so D-pad up and down walks them. */
 @Composable
 private fun ToolListSlot(
@@ -389,13 +400,8 @@ private fun ToolListSlot(
 ) {
     val palette = LocalMimirPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        if (title.isNotBlank()) FittedText(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.text,
-            minScale = 0.75f,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title.isNotBlank()) GroupHeader(title)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             sortedByName(tools).forEach { tool ->
                 ToolRow(
                     tool = tool,
