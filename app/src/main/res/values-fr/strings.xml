@@ -459,9 +459,6 @@
     <string name="goal_organise_library">Identifier, renommer et trier les ROMs</string>
     <string name="tool_rom_organiser">Organisateur de ROMs</string>
     <string name="tool_rom_organiser_description">Vérifiez les jeux avec les DATs No-Intro ou Redump et examinez les noms et dossiers système.</string>
-    <string name="goal_find_duplicates">Trouver les copies identiques de ROMs</string>
-    <string name="tool_duplicates">Détecteur de doublons</string>
-    <string name="tool_duplicates_description">Comparez les ROMs et disques complets, choisissez les copies à conserver et déplacez ou supprimez les doublons vérifiés.</string>
     <string name="msg_storage_internal_shared">Stockage interne (fichiers temporaires et sortie)</string>
     <string name="msg_storage_internal_temporary">Stockage temporaire interne</string>
     <string name="msg_storage_output">Stockage de sortie</string>
@@ -475,9 +472,4 @@
     <string name="library_sources_open_redump">Ouvrir les téléchargements Redump</string>
     <string name="library_sources_load_redump">Charger les systèmes Redump</string>
     <string name="library_sources_done">Terminé</string>
-    <string name="duplicates_delete_title">Supprimer définitivement les doublons ?</string>
-    <string name="duplicates_move_title">Déplacer les doublons pour vérification ?</string>
-    <string name="duplicates_confirm_body">Copies en trop sélectionnées : %1$d. Les copies à conserver seront préservées. Le contenu est revérifié avant le nettoyage ; les playlists concernées pointeront vers la copie conservée.</string>
-    <string name="duplicates_confirm_delete">Supprimer les copies en trop sélectionnées</string>
-    <string name="duplicates_confirm_move">Déplacer les copies en trop sélectionnées</string>
 </resources>

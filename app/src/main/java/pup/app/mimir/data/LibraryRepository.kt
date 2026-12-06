@@ -356,46 +356,6 @@ internal class LibraryRepository(private val context: Context) {
         check(restored != null) { "Storage provider changed the file name and it could not be restored: $originalName" }
         return null
     }
-    fun cleanDuplicates(rootUri: Uri, scan: LibraryScan, replacements: Map<String, String>, reviewFolder: Uri?, checkActive: () -> Unit): Int {
-        require(replacements.isNotEmpty()) { "No duplicate copies selected." }
-        val root = requireNotNull(DocumentFile.fromTreeUri(context, rootUri))
-        val selected = scan.games.filter { it.path in replacements }
-        require(selected.size == replacements.size) { "Selected games changed. Scan again." }
-        val protected = scan.games.filter { it.path !in replacements }.flatMap { it.files }.toSet()
-        val copying = selected.flatMap { it.files }.toSet()
-        val removing = copying - protected
-        val changedReferences = scan.references.filterKeys { it !in removing }.mapValues { (path, text) ->
-            LibraryNaming.rewriteReferences(path, text, replacements)
-        }.filter { (path, text) -> text != scan.references[path] }
-        require(changedReferences.keys.none { !it.endsWith(".m3u", true) }) { "A selected file is referenced by another disc descriptor. Keep that copy instead." }
-        (removing + changedReferences.keys + replacements.values).forEach { checkStamp(scan, it) }
-        val created = mutableListOf<DocumentFile>()
-        val rewritten = mutableListOf<String>()
-        try {
-            if (reviewFolder != null) {
-                val output = requireNotNull(DocumentFile.fromTreeUri(context, reviewFolder))
-                val inputId = android.provider.DocumentsContract.getTreeDocumentId(rootUri)
-                val outputId = android.provider.DocumentsContract.getTreeDocumentId(reviewFolder)
-                require(rootUri.authority != reviewFolder.authority || (outputId != inputId && !outputId.startsWith("$inputId/"))) { "Choose a review folder outside the scanned library." }
-                StorageGuard(context).requireSpace(reviewFolder, 0, copying.sumOf { scan.stamps[it]?.first ?: 0L })
-                copying.forEach { path ->
-                    checkActive()
-                    val target = create(output, path)
-                    created += target
-                    copyVerified(requireNotNull(root.findRelative(path)), target, checkActive)
-                }
-            }
-            checkActive()
-            changedReferences.forEach { (path, text) -> rewritten += path; writeText(requireNotNull(root.findRelative(path)), text) }
-        } catch (error: Exception) {
-            rewritten.forEach { path -> runCatching { writeText(requireNotNull(root.findRelative(path)), requireNotNull(scan.references[path])) } }
-            created.forEach { it.delete() }
-            throw error
-        }
-        // Stop is deferred during this short commit: references already point to the keeper.
-        removing.forEach { path -> require(root.findRelative(path)?.delete() == true) { "Keeper is intact, but unable to remove $path. Scan again." } }
-        return selected.size
-    }
     internal fun checkStamp(scan: LibraryScan, path: String) {
         val live = liveStamp(requireNotNull(scan.files[path]) { "Missing source: $path" }) ?: error("File changed since scan: $path. Scan again.")
         val stamp = requireNotNull(scan.stamps[path])

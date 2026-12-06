@@ -371,9 +371,6 @@
     <string name="goal_organise_library">ROMの識別・名前変更・整理</string>
     <string name="tool_rom_organiser">ROM整理</string>
     <string name="tool_rom_organiser_description">No-IntroまたはRedumpのDATでゲームを検証し、名前とシステムフォルダーを確認します。</string>
-    <string name="goal_find_duplicates">内容が同じROMを検索</string>
-    <string name="tool_duplicates">重複検出</string>
-    <string name="tool_duplicates_description">ROMとディスク全体を比較し、残すコピーを選んで確認済みの重複を移動・削除します。</string>
     <string name="msg_storage_internal_shared">内部ストレージ（一時ファイルと出力）</string>
     <string name="msg_storage_internal_temporary">内部の一時ストレージ</string>
     <string name="msg_storage_output">出力先ストレージ</string>
@@ -387,9 +384,4 @@
     <string name="library_sources_open_redump">Redump のダウンロードを開く</string>
     <string name="library_sources_load_redump">Redump のシステムを読み込む</string>
     <string name="library_sources_done">完了</string>
-    <string name="duplicates_delete_title">重複を完全に削除しますか？</string>
-    <string name="duplicates_move_title">重複を確認用に移動しますか？</string>
-    <string name="duplicates_confirm_body">選択した余分なコピー: %1$d 件。残すコピーは保持されます。整理の前に内容を再検証し、関連するプレイリストは残すコピーを指すようになります。</string>
-    <string name="duplicates_confirm_delete">選択した余分なコピーを削除</string>
-    <string name="duplicates_confirm_move">選択した余分なコピーを移動</string>
 </resources>

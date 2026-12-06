@@ -442,9 +442,6 @@
     <string name="goal_organise_library">Identify, rename and sort ROMs</string>
     <string name="tool_rom_organiser">ROM Organiser</string>
     <string name="tool_rom_organiser_description">Verify games against No-Intro or Redump DATs and review names and system folders.</string>
-    <string name="goal_find_duplicates">Find identical ROM copies</string>
-    <string name="tool_duplicates">Duplicate Detector</string>
-    <string name="tool_duplicates_description">Compare whole ROMs and discs, choose keepers, and move or delete reviewed extras.</string>
     <string name="msg_storage_internal_shared">Internal storage (temporary files and output)</string>
     <string name="msg_storage_internal_temporary">Internal temporary storage</string>
     <string name="msg_storage_output">Output storage</string>
@@ -458,9 +455,4 @@
     <string name="library_sources_open_redump">Open Redump downloads</string>
     <string name="library_sources_load_redump">Load Redump systems</string>
     <string name="library_sources_done">Done</string>
-    <string name="duplicates_delete_title">Permanently delete duplicates?</string>
-    <string name="duplicates_move_title">Move duplicates for review?</string>
-    <string name="duplicates_confirm_body">Extra copies selected: %1$d. Keepers will be preserved. Content is verified again before cleanup; affected playlists will point to the keeper.</string>
-    <string name="duplicates_confirm_delete">Delete selected extras</string>
-    <string name="duplicates_confirm_move">Move selected extras</string>
 </resources>

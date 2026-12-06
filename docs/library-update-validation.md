@@ -11,7 +11,7 @@ Shared domain changes are committed on corresponding branches in the `shared` su
 | Conversion storage checks | `feature/conversion-storage-checks` |
 | Home and Switch navigation | `feature/unified-navigation` |
 | DAT ROM organisation | `feature/dat-rom-organiser` |
-| Duplicate detection and cleanup | `feature/duplicate-detector` |
+| Duplicate detection and cleanup (since removed from the Android app) | `feature/duplicate-detector` |
 | Fingerprint cache | `feature/library-scan-cache` |
 | Integration regressions and test build | `test/update-validation` |
 
@@ -40,9 +40,8 @@ Device coverage:
 - Rename and sort through the real Storage Access Framework APIs.
 - Relative M3U references and CRLF preservation.
 - Renaming tracks when the CUE already has its canonical name.
-- ZIP/raw duplicate detection and explicit duplicate deletion.
+- ZIP and raw files hash to the same uncompressed content.
 - Ordered ZIP disc contents matched against a raw CUE/track set.
-- Shared-track preservation and complete copies in a review folder.
 - Cache reuse and invalidation after a source changes.
 - All 16,036 bundled PS4 CSV records parsed successfully.
 - Synthetic CHD DVD and RVZ round trips through the bundled native backends and deep scanner.

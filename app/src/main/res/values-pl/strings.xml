@@ -461,9 +461,6 @@
     <string name="goal_organise_library">Rozpoznawaj, zmieniaj nazwy i sortuj ROM-y</string>
     <string name="tool_rom_organiser">Organizator ROM-ów</string>
     <string name="tool_rom_organiser_description">Sprawdzaj gry z plikami DAT No-Intro lub Redump i przeglądaj nazwy oraz foldery systemów.</string>
-    <string name="goal_find_duplicates">Znajdź identyczne kopie ROM-ów</string>
-    <string name="tool_duplicates">Wykrywanie duplikatów</string>
-    <string name="tool_duplicates_description">Porównuj całe ROM-y i płyty, wybieraj kopie do zachowania oraz przenoś lub usuwaj sprawdzone duplikaty.</string>
     <string name="msg_storage_internal_shared">Pamięć wewnętrzna (pliki tymczasowe i wynik)</string>
     <string name="msg_storage_internal_temporary">Wewnętrzna pamięć tymczasowa</string>
     <string name="msg_storage_output">Pamięć docelowa</string>
@@ -477,9 +474,4 @@
     <string name="library_sources_open_redump">Otwórz pobieranie Redump</string>
     <string name="library_sources_load_redump">Wczytaj systemy Redump</string>
     <string name="library_sources_done">Gotowe</string>
-    <string name="duplicates_delete_title">Trwale usunąć duplikaty?</string>
-    <string name="duplicates_move_title">Przenieść duplikaty do sprawdzenia?</string>
-    <string name="duplicates_confirm_body">Wybrane dodatkowe kopie: %1$d. Kopie do zachowania pozostaną nietknięte. Zawartość jest ponownie weryfikowana przed czyszczeniem; powiązane playlisty będą wskazywać zachowaną kopię.</string>
-    <string name="duplicates_confirm_delete">Usuń wybrane dodatkowe kopie</string>
-    <string name="duplicates_confirm_move">Przenieś wybrane dodatkowe kopie</string>
 </resources>

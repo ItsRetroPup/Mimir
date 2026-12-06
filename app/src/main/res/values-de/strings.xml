@@ -401,9 +401,6 @@
     <string name="goal_organise_library">ROMs erkennen, umbenennen und sortieren</string>
     <string name="tool_rom_organiser">ROM-Organisation</string>
     <string name="tool_rom_organiser_description">Spiele mit No-Intro- oder Redump-DATs prüfen und Namen und Systemordner kontrollieren.</string>
-    <string name="goal_find_duplicates">Identische ROM-Kopien finden</string>
-    <string name="tool_duplicates">Duplikatsuche</string>
-    <string name="tool_duplicates_description">Ganze ROMs und Discs vergleichen, Kopien behalten und geprüfte Duplikate verschieben oder löschen.</string>
     <string name="msg_storage_internal_shared">Interner Speicher (temporäre Dateien und Ausgabe)</string>
     <string name="msg_storage_internal_temporary">Interner temporärer Speicher</string>
     <string name="msg_storage_output">Ausgabespeicher</string>
@@ -417,9 +414,4 @@
     <string name="library_sources_open_redump">Redump-Downloads öffnen</string>
     <string name="library_sources_load_redump">Redump-Systeme laden</string>
     <string name="library_sources_done">Fertig</string>
-    <string name="duplicates_delete_title">Duplikate endgültig löschen?</string>
-    <string name="duplicates_move_title">Duplikate zur Prüfung verschieben?</string>
-    <string name="duplicates_confirm_body">Ausgewählte zusätzliche Kopien: %1$d. Die zu behaltenden Kopien bleiben erhalten. Der Inhalt wird vor dem Aufräumen erneut geprüft; betroffene Playlists verweisen dann auf die behaltene Kopie.</string>
-    <string name="duplicates_confirm_delete">Ausgewählte Kopien löschen</string>
-    <string name="duplicates_confirm_move">Ausgewählte Kopien verschieben</string>
 </resources>

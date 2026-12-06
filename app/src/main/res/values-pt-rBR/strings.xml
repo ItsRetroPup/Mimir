@@ -423,9 +423,6 @@
     <string name="goal_organise_library">Identificar, renomear e organizar ROMs</string>
     <string name="tool_rom_organiser">Organizador de ROMs</string>
     <string name="tool_rom_organiser_description">Verifique jogos com DATs No-Intro ou Redump e revise nomes e pastas de sistemas.</string>
-    <string name="goal_find_duplicates">Encontrar cópias idênticas de ROMs</string>
-    <string name="tool_duplicates">Detector de duplicatas</string>
-    <string name="tool_duplicates_description">Compare ROMs e discos completos, escolha as cópias a manter e mova ou exclua duplicatas revisadas.</string>
     <string name="msg_storage_internal_shared">Armazenamento interno (arquivos temporários e saída)</string>
     <string name="msg_storage_internal_temporary">Armazenamento temporário interno</string>
     <string name="msg_storage_output">Armazenamento de saída</string>
@@ -439,9 +436,4 @@
     <string name="library_sources_open_redump">Abrir downloads do Redump</string>
     <string name="library_sources_load_redump">Carregar sistemas do Redump</string>
     <string name="library_sources_done">Concluído</string>
-    <string name="duplicates_delete_title">Excluir duplicatas permanentemente?</string>
-    <string name="duplicates_move_title">Mover duplicatas para revisão?</string>
-    <string name="duplicates_confirm_body">Cópias extras selecionadas: %1$d. As cópias a manter serão preservadas. O conteúdo é verificado novamente antes da limpeza; as playlists afetadas passarão a apontar para a cópia mantida.</string>
-    <string name="duplicates_confirm_delete">Excluir cópias extras selecionadas</string>
-    <string name="duplicates_confirm_move">Mover cópias extras selecionadas</string>
 </resources>

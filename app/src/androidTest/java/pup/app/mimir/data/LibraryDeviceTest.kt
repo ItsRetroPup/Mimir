@@ -41,30 +41,11 @@ class LibraryDeviceTest {
         assertFalse(File(root, "old/bad.gb").exists())
         assertEquals("../gb/Game (USA).gb\r\n", File(root, "lists/Game.m3u").readText())
     }
-    @Test fun testZipAndRawDuplicatesUseUncompressedBytes() {
+    @Test fun testZipAndRawFilesHashTheSameUncompressedBytes() {
         write("Game.gb", "hello")
         ZipOutputStream(File(root, "Copy.zip").outputStream()).use { zip -> zip.putNextEntry(ZipEntry("Other.gb")); zip.write("hello".toByteArray()); zip.closeEntry() }
-        val repository = LibraryRepository(app)
-        val scan = repository.scan(uri, false, true, {}, {})
-        assertEquals(1, DuplicateDetector.groups(scan.games).size)
-        write("list.m3u", "Copy.zip\n")
-        val fresh = repository.scan(uri, false, true, {}, {})
-        assertEquals(1, repository.cleanDuplicates(uri, fresh, mapOf("Copy.zip" to "Game.gb"), null, {}))
-        assertFalse(File(root, "Copy.zip").exists())
-        assertTrue(File(root, "Game.gb").exists())
-        assertEquals("Game.gb\n", File(root, "list.m3u").readText())
-    }
-    @Test fun testSharedTrackSurvivesDuplicateDiscCleanup() {
-        write("a.cue", "FILE \"shared.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n")
-        write("b.cue", File(root, "a.cue").readText())
-        write("shared.bin", "track content")
-        val repository = LibraryRepository(app)
-        val scan = repository.scan(uri, false, true, {}, {})
-        assertEquals(1, DuplicateDetector.groups(scan.games).size)
-        repository.cleanDuplicates(uri, scan, mapOf("b.cue" to "a.cue"), null, {})
-        assertTrue(File(root, "a.cue").exists())
-        assertTrue(File(root, "shared.bin").exists())
-        assertFalse(File(root, "b.cue").exists())
+        val scan = LibraryRepository(app).scan(uri, false, true, {}, {})
+        assertEquals(1, scan.games.map { game -> game.contents.map { it.hash } }.distinct().size)
     }
     @Test fun testCacheInvalidatesWhenFileChanges() {
         write("Game.gb", "hello")
@@ -80,21 +61,6 @@ class LibraryDeviceTest {
         val titles = app.assets.open("ps4_titles.csv").bufferedReader().use { Ps4Catalog.read(it.readText()) }
         assertEquals(16036, titles.size)
         assertTrue(titles.any { it.id == "CUSA03173" })
-    }
-    @Test fun testReviewMoveCopiesSharedTracksButKeepsSourceTrack() {
-        write("library/a.cue", "FILE \"shared.bin\" BINARY\n")
-        write("library/b.cue", "FILE \"shared.bin\" BINARY\n")
-        write("library/shared.bin", "track")
-        File(root, "review").mkdirs()
-        val input = DocumentsContract.buildTreeDocumentUri("${app.packageName}.fixtures", "root/library")
-        val output = DocumentsContract.buildTreeDocumentUri("${app.packageName}.fixtures", "root/review")
-        val repository = LibraryRepository(app)
-        val scan = repository.scan(input, false, true, {}, {})
-        repository.cleanDuplicates(input, scan, mapOf("b.cue" to "a.cue"), output, {})
-        assertTrue(File(root, "library/shared.bin").exists())
-        assertFalse(File(root, "library/b.cue").exists())
-        assertEquals("track", File(root, "review/shared.bin").readText())
-        assertTrue(File(root, "review/b.cue").exists())
     }
     @Test fun testRenamingTrackUpdatesDescriptorThatAlreadyHasCanonicalName() {
         write("Game.cue", "FILE old.bin BINARY\r\n")
@@ -119,7 +85,7 @@ class LibraryDeviceTest {
         }
         val scan = LibraryRepository(app).scan(uri, false, true, {}, {})
         assertEquals(2, scan.games.size)
-        assertEquals(1, DuplicateDetector.groups(scan.games).size)
+        assertEquals(1, scan.games.map { game -> game.contents.map { it.hash } }.distinct().size)
     }
     private fun sevenZip(name: String, vararg entries: Pair<String, String>) {
         File(root, name).parentFile?.mkdirs()
@@ -139,7 +105,7 @@ class LibraryDeviceTest {
         val scan = repository.scan(uri, false, true, {}, {})
         assertEquals(2, scan.games.size)
         assertNull(scan.games.first { it.path == "disc.7z" }.warning)
-        assertEquals(1, DuplicateDetector.groups(scan.games).size)
+        assertEquals(1, scan.games.map { game -> game.contents.map { it.hash } }.distinct().size)
         // A second scan answers from the cache and agrees.
         assertEquals(scan.games.map { it.contents }, repository.scan(uri, false, false, {}, {}).games.map { it.contents })
         var calls = 0

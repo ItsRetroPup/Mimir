@@ -371,9 +371,6 @@
     <string name="goal_organise_library">ROM 식별, 이름 변경 및 정리</string>
     <string name="tool_rom_organiser">ROM 정리</string>
     <string name="tool_rom_organiser_description">No-Intro 또는 Redump DAT로 게임을 검증하고 이름과 시스템 폴더를 검토합니다.</string>
-    <string name="goal_find_duplicates">내용이 같은 ROM 찾기</string>
-    <string name="tool_duplicates">중복 탐지</string>
-    <string name="tool_duplicates_description">전체 ROM과 디스크를 비교하고 보관할 사본을 선택한 뒤 검토한 중복을 이동하거나 삭제합니다.</string>
     <string name="msg_storage_internal_shared">내부 저장소(임시 파일 및 출력)</string>
     <string name="msg_storage_internal_temporary">내부 임시 저장소</string>
     <string name="msg_storage_output">출력 저장소</string>
@@ -387,9 +384,4 @@
     <string name="library_sources_open_redump">Redump 다운로드 열기</string>
     <string name="library_sources_load_redump">Redump 시스템 불러오기</string>
     <string name="library_sources_done">완료</string>
-    <string name="duplicates_delete_title">중복 항목을 영구 삭제할까요?</string>
-    <string name="duplicates_move_title">중복 항목을 검토용으로 이동할까요?</string>
-    <string name="duplicates_confirm_body">선택한 추가 사본: %1$d개. 유지할 사본은 보존됩니다. 정리하기 전에 내용을 다시 검증하며, 관련 재생 목록은 유지한 사본을 가리키게 됩니다.</string>
-    <string name="duplicates_confirm_delete">선택한 추가 사본 삭제</string>
-    <string name="duplicates_confirm_move">선택한 추가 사본 이동</string>
 </resources>

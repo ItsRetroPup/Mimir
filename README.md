@@ -16,8 +16,6 @@ your game library right on the device. File-changing workflows show you what wil
 - **ROM Organiser:** identify games with No-Intro or Redump XML DATs, preview canonical names,
   and optionally sort into ES-DE or generic system folders. Import DATs or ZIP packs, download
   available Redump DATs, or open No-Intro’s download page and import the result. Saved DATs work offline.
-- **Duplicate Detector:** compare whole ROMs and discs by content, choose keepers, then move or
-  explicitly delete reviewed extras. Different disc numbers stay separate and shared tracks are protected.
 - **Multi-disc Organizer:** create frontend-ready `.m3u` playlists for games spanning multiple discs.
 - **PS4 Shortcuts:** search 16,036 title IDs from [SerialStation](https://www.serialstation.com),
   including regional releases, or enter a missing title and CUSA ID to create a `.dpt` shortcut.
@@ -39,8 +37,7 @@ content, then remove the workspace. Compressed library files are preserved. A fo
 be verified is shown as unsupported or unmatched and is left unchanged.
 
 Verified fingerprints are cached when the storage provider reports reliable size and modification
-metadata. **Full rescan** bypasses the cache. Duplicate cleanup rechecks content before applying
-changes. Organisation verifies copies before removing originals and updates affected CUE, GDI and
+metadata. **Full rescan** bypasses the cache. Organisation verifies copies before removing originals and updates affected CUE, GDI and
 M3U references. Naming conflicts and ambiguous DAT matches are not selected for changes.
 
 Conversions check internal temporary space and output space before the queue starts and before
