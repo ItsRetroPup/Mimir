@@ -66,7 +66,7 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
     private fun preview() {
         val current = state.value
         val plans = current.matches.mapNotNull { match ->
-            runCatching { LibraryNaming.rename(match, current.sort, current.esDe) }.getOrNull()?.let { match.game.path to it }
+            runCatching { ArchiveNaming.rename(match, current.sort, current.esDe) }.getOrNull()?.let { match.game.path to it }
         }.toMap()
         val occupied = current.scan?.files?.keys.orEmpty().map(String::lowercase).toSet()
         val claimed = plans.values.flatMap { it.moves.values }.groupingBy { it.lowercase() }.eachCount()

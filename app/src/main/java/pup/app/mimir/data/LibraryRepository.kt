@@ -197,25 +197,21 @@ internal class LibraryRepository(private val context: Context) {
                         val hashes = tracks.map { track -> LibraryContent(track, fingerprint(requireNotNull(files[track]) { "Missing track: $track" }, checkActive, force)) }
                         LibraryGame(path, paths, hashes, references[path])
                     }
-                    extension == "zip" -> {
-                        val cached = if (force) null else cache.read(file.uri, file.size, file.modified, "zip-disc-v2")
+                    extension == "zip" || extension == "7z" -> {
+                        val kind = if (extension == "zip") "zip-disc-v2" else "sevenz-disc-v1"
+                        val cached = if (force) null else cache.read(file.uri, file.size, file.modified, kind)
                         val contents = cached?.toMutableList() ?: mutableListOf()
                         val descriptors = linkedMapOf<String, String>()
-                        if (cached == null) requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
+                        if (cached == null) {
                             read = true
-                            while (true) {
-                                checkActive()
-                                val entry = zip.nextEntry ?: break
-                                if (!entry.isDirectory) {
-                                    when (entry.name.substringAfterLast('.').lowercase()) {
-                                        "cue", "gdi" -> descriptors[entry.name] = String(readLimited(zip), Charsets.UTF_8)
-                                        "m3u" -> Unit
-                                        else -> contents += LibraryContent(entry.name, RomFingerprint.read(zip, checkActive))
-                                    }
+                            forEachArchiveEntry(file.uri, extension, checkActive) { name, data ->
+                                when (name.substringAfterLast('.').lowercase()) {
+                                    "cue", "gdi" -> descriptors[name] = String(readLimited(data), Charsets.UTF_8)
+                                    "m3u" -> Unit
+                                    else -> contents += LibraryContent(name, RomFingerprint.read(data, checkActive))
                                 }
-                                zip.closeEntry()
                             }
-                        } }
+                        }
                         if (descriptors.isNotEmpty()) {
                             require(descriptors.size == 1) { "ZIP contains multiple disc descriptors. Scan separate disc sets." }
                             val (descriptorPath, text) = descriptors.entries.single()
@@ -226,7 +222,7 @@ internal class LibraryRepository(private val context: Context) {
                         }
                         if (cached == null) {
                             ensureUnchanged("Archive changed during scan. Scan again.")
-                            cache.write(file.uri, file.size, file.modified, "zip-disc-v2", contents)
+                            cache.write(file.uri, file.size, file.modified, kind, contents)
                         }
                         LibraryGame(path, listOf(path), contents)
                     }
@@ -243,6 +239,25 @@ internal class LibraryRepository(private val context: Context) {
         }
         counts(total, total)
         return LibraryScan(games, files.mapValues { it.value.uri }, files.mapValues { it.value.size to it.value.modified }, references)
+    }
+    /** Reads each file inside a ZIP or 7z archive in turn. [block] must consume its stream before returning. */
+    private fun forEachArchiveEntry(uri: Uri, extension: String, checkActive: () -> Unit, block: (name: String, data: InputStream) -> Unit) {
+        if (extension == "zip") {
+            requireNotNull(context.contentResolver.openInputStream(uri)).use { input -> ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    checkActive()
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) block(entry.name, zip)
+                    zip.closeEntry()
+                }
+            } }
+            return
+        }
+        // 7z keeps its index at the end of the file, so it needs random access rather than a stream.
+        val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")) { "Unable to read archive." }
+        descriptor.use {
+            java.io.FileInputStream(it.fileDescriptor).channel.use { channel -> SevenZipReader.forEachEntry(channel, checkActive, block) }
+        }
     }
     internal fun fingerprint(file: ListedFile, checkActive: () -> Unit, force: Boolean = false, onRead: () -> Unit = {}): RomFingerprint {
         checkActive()

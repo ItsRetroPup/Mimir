@@ -121,6 +121,50 @@ class LibraryDeviceTest {
         assertEquals(2, scan.games.size)
         assertEquals(1, DuplicateDetector.groups(scan.games).size)
     }
+    private fun sevenZip(name: String, vararg entries: Pair<String, String>) {
+        File(root, name).parentFile?.mkdirs()
+        org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(File(root, name)).use { out ->
+            entries.forEach { (entry, text) ->
+                out.putArchiveEntry(org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry().apply { this.name = entry })
+                out.write(text.toByteArray()); out.closeArchiveEntry()
+            }
+        }
+    }
+    @Test fun testSevenZipDiscMatchesRawTracksAndIsCachedAndStopsOnRequest() {
+        write("raw/disc.cue", "FILE \"one.bin\" BINARY\nFILE \"two.bin\" BINARY\n")
+        write("raw/one.bin", "one")
+        write("raw/two.bin", "two")
+        sevenZip("disc.7z", "two.bin" to "two", "disc.cue" to "FILE \"one.bin\" BINARY\nFILE \"two.bin\" BINARY\n", "one.bin" to "one")
+        val repository = LibraryRepository(app)
+        val scan = repository.scan(uri, false, true, {}, {})
+        assertEquals(2, scan.games.size)
+        assertNull(scan.games.first { it.path == "disc.7z" }.warning)
+        assertEquals(1, DuplicateDetector.groups(scan.games).size)
+        // A second scan answers from the cache and agrees.
+        assertEquals(scan.games.map { it.contents }, repository.scan(uri, false, false, {}, {}).games.map { it.contents })
+        var calls = 0
+        assertThrows(OperationStoppedException::class.java) {
+            repository.scan(uri, false, true, { if (++calls > 8) throw OperationStoppedException("Stopped.") }, {})
+        }
+    }
+    @Test fun testSevenZipRomIsIdentifiedAndKeepsItsExtensionWhenRenamed() {
+        sevenZip("old/bad.7z", "inner.gb" to "hello")
+        val hash = "hello".byteInputStream().use { RomFingerprint.read(it) }
+        val catalogue = DatXml.read("""<datafile><header><name>Nintendo - Game Boy</name><version>x</version></header><game name="Game (USA)"><rom name="Game (USA).gb" size="5" sha1="${hash.sha1}"/></game></datafile>""".byteInputStream(), "fixture")
+        val repository = LibraryRepository(app)
+        val scan = repository.scan(uri, false, true, {}, {})
+        val game = scan.games.single()
+        assertNull(game.warning)
+        val change = requireNotNull(ArchiveNaming.rename(DatMatcher(listOf(catalogue)).match(game), true, true))
+        assertEquals(1, repository.applyRenames(uri, scan, listOf(change), {}))
+        assertTrue(File(root, "gb/Game (USA).7z").exists())
+        assertFalse(File(root, "old/bad.7z").exists())
+    }
+    @Test fun testBrokenSevenZipGetsAReadableWarning() {
+        write("broken.7z", "not an archive")
+        val warning = requireNotNull(LibraryRepository(app).scan(uri, false, true, {}, {}).games.single().warning)
+        assertFalse(warning.startsWith("Unsupported format"))
+    }
     @Test fun testNativeChdDeepScanRoundTrip() {
         val raw = File(root, "disc.iso")
         val bytes = ByteArray(2 * 1024 * 1024) { (it % 251).toByte() }
