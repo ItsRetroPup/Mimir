@@ -15,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import pup.app.mimir.R
 
 @Composable
 internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Modifier, model: LibraryViewModel = viewModel()) {
@@ -83,20 +85,20 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
             }
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Organise selected games?") },
-        text = { Text("Apply ${state.selected.size} reviewed changes. Copies are verified before original files are removed. Affected CUE, GDI and M3U references will be updated.") },
-        confirmButton = { TextButton(onClick = { confirm = false; model.apply() }) { Text("Apply changes") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
-    if (sources) AlertDialog(onDismissRequest = { sources = false }, title = { Text("DAT sources") }, text = {
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(stringResource(R.string.library_organise_title)) },
+        text = { Text(stringResource(R.string.library_organise_body, state.selected.size)) },
+        confirmButton = { TextButton(onClick = { confirm = false; model.apply() }) { Text(stringResource(R.string.library_organise_confirm)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } })
+    if (sources) AlertDialog(onDismissRequest = { sources = false }, title = { Text(stringResource(R.string.library_sources_title)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("No-Intro downloads may require accepting the source’s terms. Download there, then use Import DAT / ZIP. Saved DATs work offline.")
-            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://datomatic.no-intro.org/index.php?page=download"))) }) { Text("Open No-Intro downloads") }
-            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://redump.info/downloads"))) }) { Text("Open Redump downloads") }
-            OutlinedButton(onClick = model::loadSources, enabled = !state.busy) { Text("Load Redump systems") }
+            Text(stringResource(R.string.library_sources_body))
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://datomatic.no-intro.org/index.php?page=download"))) }) { Text(stringResource(R.string.library_sources_open_nointro)) }
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://redump.info/downloads"))) }) { Text(stringResource(R.string.library_sources_open_redump)) }
+            OutlinedButton(onClick = model::loadSources, enabled = !state.busy) { Text(stringResource(R.string.library_sources_load_redump)) }
             state.sources.forEach { (name, url) -> TextButton(onClick = { model.download(url); sources = false }, enabled = !state.busy) { Text(name) } }
             if (state.status.isNotBlank()) Text(state.status)
         }
-    }, confirmButton = { TextButton(onClick = { sources = false }) { Text("Done") } })
+    }, confirmButton = { TextButton(onClick = { sources = false }) { Text(stringResource(R.string.library_sources_done)) } })
 }
 
 @Composable

@@ -404,4 +404,22 @@
     <string name="goal_find_duplicates">Identische ROM-Kopien finden</string>
     <string name="tool_duplicates">Duplikatsuche</string>
     <string name="tool_duplicates_description">Ganze ROMs und Discs vergleichen, Kopien behalten und geprüfte Duplikate verschieben oder löschen.</string>
+    <string name="msg_storage_internal_shared">Interner Speicher (temporäre Dateien und Ausgabe)</string>
+    <string name="msg_storage_internal_temporary">Interner temporärer Speicher</string>
+    <string name="msg_storage_output">Ausgabespeicher</string>
+    <string name="msg_storage_needs">%1$s benötigt %2$s; verfügbar sind %3$s. Gib Speicherplatz frei und versuche es erneut.</string>
+    <string name="library_organise_title">Ausgewählte Spiele organisieren?</string>
+    <string name="library_organise_body">Geprüfte Änderungen: %1$d. Kopien werden geprüft, bevor die Originaldateien entfernt werden. Betroffene CUE-, GDI- und M3U-Verweise werden aktualisiert.</string>
+    <string name="library_organise_confirm">Änderungen anwenden</string>
+    <string name="library_sources_title">DAT-Quellen</string>
+    <string name="library_sources_body">Bei No-Intro-Downloads musst du eventuell die Bedingungen der Quelle akzeptieren. Lade die Datei dort herunter und importiere sie dann in Mimir. Gespeicherte DATs funktionieren offline.</string>
+    <string name="library_sources_open_nointro">No-Intro-Downloads öffnen</string>
+    <string name="library_sources_open_redump">Redump-Downloads öffnen</string>
+    <string name="library_sources_load_redump">Redump-Systeme laden</string>
+    <string name="library_sources_done">Fertig</string>
+    <string name="duplicates_delete_title">Duplikate endgültig löschen?</string>
+    <string name="duplicates_move_title">Duplikate zur Prüfung verschieben?</string>
+    <string name="duplicates_confirm_body">Ausgewählte zusätzliche Kopien: %1$d. Die zu behaltenden Kopien bleiben erhalten. Der Inhalt wird vor dem Aufräumen erneut geprüft; betroffene Playlists verweisen dann auf die behaltene Kopie.</string>
+    <string name="duplicates_confirm_delete">Ausgewählte Kopien löschen</string>
+    <string name="duplicates_confirm_move">Ausgewählte Kopien verschieben</string>
 </resources>

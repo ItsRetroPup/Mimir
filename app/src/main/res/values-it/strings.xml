@@ -426,4 +426,22 @@
     <string name="goal_find_duplicates">Trova copie identiche delle ROM</string>
     <string name="tool_duplicates">Rilevatore duplicati</string>
     <string name="tool_duplicates_description">Confronta ROM e dischi interi, scegli le copie da conservare e sposta o elimina i duplicati verificati.</string>
+    <string name="msg_storage_internal_shared">Memoria interna (file temporanei e output)</string>
+    <string name="msg_storage_internal_temporary">Memoria temporanea interna</string>
+    <string name="msg_storage_output">Memoria di output</string>
+    <string name="msg_storage_needs">%1$s richiede %2$s; ne sono disponibili %3$s. Libera spazio e riprova.</string>
+    <string name="library_organise_title">Organizzare i giochi selezionati?</string>
+    <string name="library_organise_body">Modifiche verificate: %1$d. Le copie vengono verificate prima di rimuovere i file originali. I riferimenti CUE, GDI e M3U interessati verranno aggiornati.</string>
+    <string name="library_organise_confirm">Applica modifiche</string>
+    <string name="library_sources_title">Fonti DAT</string>
+    <string name="library_sources_body">I download di No-Intro potrebbero richiedere di accettare i termini della fonte. Scarica il file da lì, poi importalo in Mimir. I DAT salvati funzionano offline.</string>
+    <string name="library_sources_open_nointro">Apri i download di No-Intro</string>
+    <string name="library_sources_open_redump">Apri i download di Redump</string>
+    <string name="library_sources_load_redump">Carica i sistemi Redump</string>
+    <string name="library_sources_done">Fatto</string>
+    <string name="duplicates_delete_title">Eliminare definitivamente i duplicati?</string>
+    <string name="duplicates_move_title">Spostare i duplicati per la revisione?</string>
+    <string name="duplicates_confirm_body">Copie extra selezionate: %1$d. Le copie da conservare verranno mantenute. Il contenuto viene verificato di nuovo prima della pulizia; le playlist interessate punteranno alla copia conservata.</string>
+    <string name="duplicates_confirm_delete">Elimina le copie extra selezionate</string>
+    <string name="duplicates_confirm_move">Sposta le copie extra selezionate</string>
 </resources>

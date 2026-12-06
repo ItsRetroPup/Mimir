@@ -462,4 +462,22 @@
     <string name="goal_find_duplicates">Trouver les copies identiques de ROMs</string>
     <string name="tool_duplicates">Détecteur de doublons</string>
     <string name="tool_duplicates_description">Comparez les ROMs et disques complets, choisissez les copies à conserver et déplacez ou supprimez les doublons vérifiés.</string>
+    <string name="msg_storage_internal_shared">Stockage interne (fichiers temporaires et sortie)</string>
+    <string name="msg_storage_internal_temporary">Stockage temporaire interne</string>
+    <string name="msg_storage_output">Stockage de sortie</string>
+    <string name="msg_storage_needs">%1$s nécessite %2$s ; %3$s sont disponibles. Libérez de l’espace et réessayez.</string>
+    <string name="library_organise_title">Organiser les jeux sélectionnés ?</string>
+    <string name="library_organise_body">Modifications vérifiées : %1$d. Les copies sont contrôlées avant la suppression des fichiers d’origine. Les références CUE, GDI et M3U concernées seront mises à jour.</string>
+    <string name="library_organise_confirm">Appliquer les modifications</string>
+    <string name="library_sources_title">Sources de DAT</string>
+    <string name="library_sources_body">Les téléchargements No-Intro peuvent exiger d’accepter les conditions de la source. Téléchargez le fichier là-bas, puis importez-le dans Mimir. Les DAT enregistrés fonctionnent hors ligne.</string>
+    <string name="library_sources_open_nointro">Ouvrir les téléchargements No-Intro</string>
+    <string name="library_sources_open_redump">Ouvrir les téléchargements Redump</string>
+    <string name="library_sources_load_redump">Charger les systèmes Redump</string>
+    <string name="library_sources_done">Terminé</string>
+    <string name="duplicates_delete_title">Supprimer définitivement les doublons ?</string>
+    <string name="duplicates_move_title">Déplacer les doublons pour vérification ?</string>
+    <string name="duplicates_confirm_body">Copies en trop sélectionnées : %1$d. Les copies à conserver seront préservées. Le contenu est revérifié avant le nettoyage ; les playlists concernées pointeront vers la copie conservée.</string>
+    <string name="duplicates_confirm_delete">Supprimer les copies en trop sélectionnées</string>
+    <string name="duplicates_confirm_move">Déplacer les copies en trop sélectionnées</string>
 </resources>

@@ -11,8 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import pup.app.mimir.R
 import pup.app.mimir.domain.DuplicateDetector
 
 @Composable
@@ -61,8 +63,8 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
         }
         state.scan?.games?.filter { it.warning != null }?.forEach { Text("${it.path}: ${it.warning}", color = palette.textMuted) }
     }
-    confirm?.let { action -> AlertDialog(onDismissRequest = { confirm = null }, title = { Text(if (action == "delete") "Permanently delete duplicates?" else "Move duplicates for review?") },
-        text = { Column { Text("${selected.size} extra copies selected. Keepers will be preserved. Content is verified again before cleanup; affected playlists will point to the keeper."); selected.sorted().forEach { Text(it) } } },
+    confirm?.let { action -> AlertDialog(onDismissRequest = { confirm = null }, title = { Text(stringResource(if (action == "delete") R.string.duplicates_delete_title else R.string.duplicates_move_title)) },
+        text = { Column { Text(stringResource(R.string.duplicates_confirm_body, selected.size)); selected.sorted().forEach { Text(it) } } },
         confirmButton = { TextButton(onClick = {
             val chosen = selected.toSet(); val keep = keepers.toMap(); val folder = if (action == "move") reviewFolder else null
             confirm = null
@@ -73,6 +75,6 @@ internal fun DuplicateScreen(contentFocus: FocusRequester, modifier: Modifier = 
                 val count = model.repository.cleanDuplicates(root, fresh, replacements, folder, model::checkActive)
                 model.state.value = model.state.value.copy(scan = null, matches = emptyList(), status = "Cleaned up $count duplicate copies. Keepers preserved.")
             }
-        }) { Text(if (action == "delete") "Delete selected extras" else "Move selected extras") } },
-        dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }) }
+        }) { Text(stringResource(if (action == "delete") R.string.duplicates_confirm_delete else R.string.duplicates_confirm_move)) } },
+        dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } }) }
 }

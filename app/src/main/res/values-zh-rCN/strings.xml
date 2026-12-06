@@ -374,4 +374,22 @@
     <string name="goal_find_duplicates">查找内容相同的 ROM</string>
     <string name="tool_duplicates">重复检测</string>
     <string name="tool_duplicates_description">比较完整 ROM 和光盘，选择保留的副本，再移动或删除已确认的重复项。</string>
+    <string name="msg_storage_internal_shared">内部存储（临时文件和输出）</string>
+    <string name="msg_storage_internal_temporary">内部临时存储</string>
+    <string name="msg_storage_output">输出存储</string>
+    <string name="msg_storage_needs">%1$s 需要 %2$s，当前可用 %3$s。请释放空间后重试。</string>
+    <string name="library_organise_title">整理所选游戏？</string>
+    <string name="library_organise_body">已审核的更改：%1$d 项。删除原始文件前会先验证副本。相关的 CUE、GDI 和 M3U 引用将一并更新。</string>
+    <string name="library_organise_confirm">应用更改</string>
+    <string name="library_sources_title">DAT 来源</string>
+    <string name="library_sources_body">No-Intro 的下载可能需要先接受来源的条款。请在该处下载，然后将文件导入 Mimir。已保存的 DAT 可离线使用。</string>
+    <string name="library_sources_open_nointro">打开 No-Intro 下载页</string>
+    <string name="library_sources_open_redump">打开 Redump 下载页</string>
+    <string name="library_sources_load_redump">加载 Redump 系统</string>
+    <string name="library_sources_done">完成</string>
+    <string name="duplicates_delete_title">永久删除重复项？</string>
+    <string name="duplicates_move_title">移动重复项以便审核？</string>
+    <string name="duplicates_confirm_body">已选择的多余副本：%1$d 个。要保留的副本会被保留。清理前会再次验证内容，相关播放列表将指向保留的副本。</string>
+    <string name="duplicates_confirm_delete">删除所选多余副本</string>
+    <string name="duplicates_confirm_move">移动所选多余副本</string>
 </resources>

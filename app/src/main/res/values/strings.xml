@@ -445,4 +445,22 @@
     <string name="goal_find_duplicates">Find identical ROM copies</string>
     <string name="tool_duplicates">Duplicate Detector</string>
     <string name="tool_duplicates_description">Compare whole ROMs and discs, choose keepers, and move or delete reviewed extras.</string>
+    <string name="msg_storage_internal_shared">Internal storage (temporary files and output)</string>
+    <string name="msg_storage_internal_temporary">Internal temporary storage</string>
+    <string name="msg_storage_output">Output storage</string>
+    <string name="msg_storage_needs">%1$s needs %2$s; %3$s is available. Free space and try again.</string>
+    <string name="library_organise_title">Organise selected games?</string>
+    <string name="library_organise_body">Reviewed changes: %1$d. Copies are verified before original files are removed. Affected CUE, GDI and M3U references will be updated.</string>
+    <string name="library_organise_confirm">Apply changes</string>
+    <string name="library_sources_title">DAT sources</string>
+    <string name="library_sources_body">No-Intro downloads may require accepting the source’s terms. Download there, then import the file into Mimir. Saved DATs work offline.</string>
+    <string name="library_sources_open_nointro">Open No-Intro downloads</string>
+    <string name="library_sources_open_redump">Open Redump downloads</string>
+    <string name="library_sources_load_redump">Load Redump systems</string>
+    <string name="library_sources_done">Done</string>
+    <string name="duplicates_delete_title">Permanently delete duplicates?</string>
+    <string name="duplicates_move_title">Move duplicates for review?</string>
+    <string name="duplicates_confirm_body">Extra copies selected: %1$d. Keepers will be preserved. Content is verified again before cleanup; affected playlists will point to the keeper.</string>
+    <string name="duplicates_confirm_delete">Delete selected extras</string>
+    <string name="duplicates_confirm_move">Move selected extras</string>
 </resources>

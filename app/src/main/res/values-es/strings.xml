@@ -426,4 +426,22 @@
     <string name="goal_find_duplicates">Buscar copias idénticas de ROMs</string>
     <string name="tool_duplicates">Detector de duplicados</string>
     <string name="tool_duplicates_description">Compara ROMs y discos completos, elige qué conservar y mueve o elimina las copias revisadas.</string>
+    <string name="msg_storage_internal_shared">Almacenamiento interno (archivos temporales y salida)</string>
+    <string name="msg_storage_internal_temporary">Almacenamiento temporal interno</string>
+    <string name="msg_storage_output">Almacenamiento de salida</string>
+    <string name="msg_storage_needs">%1$s necesita %2$s; hay %3$s disponibles. Libera espacio e inténtalo de nuevo.</string>
+    <string name="library_organise_title">¿Organizar los juegos seleccionados?</string>
+    <string name="library_organise_body">Cambios revisados: %1$d. Las copias se verifican antes de eliminar los archivos originales. Se actualizarán las referencias CUE, GDI y M3U afectadas.</string>
+    <string name="library_organise_confirm">Aplicar cambios</string>
+    <string name="library_sources_title">Fuentes de DAT</string>
+    <string name="library_sources_body">Las descargas de No-Intro pueden requerir aceptar los términos de la fuente. Descárgalo allí y luego importa el archivo en Mimir. Los DAT guardados funcionan sin conexión.</string>
+    <string name="library_sources_open_nointro">Abrir descargas de No-Intro</string>
+    <string name="library_sources_open_redump">Abrir descargas de Redump</string>
+    <string name="library_sources_load_redump">Cargar sistemas de Redump</string>
+    <string name="library_sources_done">Listo</string>
+    <string name="duplicates_delete_title">¿Eliminar duplicados definitivamente?</string>
+    <string name="duplicates_move_title">¿Mover duplicados para revisarlos?</string>
+    <string name="duplicates_confirm_body">Copias adicionales seleccionadas: %1$d. Se conservarán las copias que quieres mantener. El contenido se verifica de nuevo antes de limpiar; las listas de reproducción afectadas apuntarán a la copia conservada.</string>
+    <string name="duplicates_confirm_delete">Eliminar copias adicionales seleccionadas</string>
+    <string name="duplicates_confirm_move">Mover copias adicionales seleccionadas</string>
 </resources>

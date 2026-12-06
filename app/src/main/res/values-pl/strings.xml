@@ -464,4 +464,22 @@
     <string name="goal_find_duplicates">Znajdź identyczne kopie ROM-ów</string>
     <string name="tool_duplicates">Wykrywanie duplikatów</string>
     <string name="tool_duplicates_description">Porównuj całe ROM-y i płyty, wybieraj kopie do zachowania oraz przenoś lub usuwaj sprawdzone duplikaty.</string>
+    <string name="msg_storage_internal_shared">Pamięć wewnętrzna (pliki tymczasowe i wynik)</string>
+    <string name="msg_storage_internal_temporary">Wewnętrzna pamięć tymczasowa</string>
+    <string name="msg_storage_output">Pamięć docelowa</string>
+    <string name="msg_storage_needs">%1$s wymaga %2$s; dostępne jest %3$s. Zwolnij miejsce i spróbuj ponownie.</string>
+    <string name="library_organise_title">Uporządkować wybrane gry?</string>
+    <string name="library_organise_body">Sprawdzone zmiany: %1$d. Kopie są weryfikowane przed usunięciem plików oryginalnych. Powiązane odwołania CUE, GDI i M3U zostaną zaktualizowane.</string>
+    <string name="library_organise_confirm">Zastosuj zmiany</string>
+    <string name="library_sources_title">Źródła DAT</string>
+    <string name="library_sources_body">Pobieranie z No-Intro może wymagać zaakceptowania warunków źródła. Pobierz plik stamtąd, a następnie zaimportuj go do Mimir. Zapisane pliki DAT działają offline.</string>
+    <string name="library_sources_open_nointro">Otwórz pobieranie No-Intro</string>
+    <string name="library_sources_open_redump">Otwórz pobieranie Redump</string>
+    <string name="library_sources_load_redump">Wczytaj systemy Redump</string>
+    <string name="library_sources_done">Gotowe</string>
+    <string name="duplicates_delete_title">Trwale usunąć duplikaty?</string>
+    <string name="duplicates_move_title">Przenieść duplikaty do sprawdzenia?</string>
+    <string name="duplicates_confirm_body">Wybrane dodatkowe kopie: %1$d. Kopie do zachowania pozostaną nietknięte. Zawartość jest ponownie weryfikowana przed czyszczeniem; powiązane playlisty będą wskazywać zachowaną kopię.</string>
+    <string name="duplicates_confirm_delete">Usuń wybrane dodatkowe kopie</string>
+    <string name="duplicates_confirm_move">Przenieś wybrane dodatkowe kopie</string>
 </resources>

@@ -43,7 +43,21 @@ class ChdmanRunner(private val context: Context) {
             val inputs = sourceFiles(source)
             val inputBytes = inputs.values.sumOf { it.length().coerceAtLeast(0L) }
             val outputBound = pup.app.mimir.domain.StorageBudget.outputBound(inputBytes)
-            StorageGuard(context).requireSpace(root.uri, Math.addExact(inputBytes, outputBound), outputBound)
+            try {
+                StorageGuard(context).requireSpace(root.uri, Math.addExact(inputBytes, outputBound), outputBound)
+            } catch (error: InsufficientStorageException) {
+                if (error.area == InsufficientStorageException.Area.Output) throw error
+                // CHDMan works on a copy in internal storage, so say that, with the disc's name.
+                throw InsufficientStorageException(
+                    error.area, error.requiredBytes, error.availableBytes,
+                    context.inAppLanguage().getString(
+                        R.string.msg_chd_cache_space,
+                        source.name.orEmpty(),
+                        Formatter.formatShortFileSize(context, error.requiredBytes),
+                        Formatter.formatShortFileSize(context, error.availableBytes),
+                    ),
+                )
+            }
             val workspace = File(context.cacheDir, "chdman/${UUID.randomUUID()}")
             require(workspace.mkdirs()) { "Unable to prepare CHDMan workspace." }
             try {
