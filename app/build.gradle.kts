@@ -24,6 +24,7 @@ android {
         targetSdk = 35
         versionCode = 15
         versionName = "1.3.2"
+        manifestPlaceholders["appLabel"] = "Mimir"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -47,6 +48,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-library-test"
+            manifestPlaceholders["appLabel"] = "Mimir Test"
+        }
         release {
             // Without keystore.properties the release build is left unsigned.
             signingConfig = signingConfigs.findByName("release")
@@ -124,6 +130,8 @@ dependencies {
 
     implementation(composeBom)
     androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("junit:junit:4.13.2")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")

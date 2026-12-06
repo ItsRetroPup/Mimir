@@ -42,7 +42,22 @@ class ChdmanRunner(private val context: Context) {
                 ?: error("Missing source image: ${operation.sourcePath}")
             val inputs = sourceFiles(source)
             val inputBytes = inputs.values.sumOf { it.length().coerceAtLeast(0L) }
-            requireCacheSpace(source.name.orEmpty(), inputBytes)
+            val outputBound = pup.app.mimir.domain.StorageBudget.outputBound(inputBytes)
+            try {
+                StorageGuard(context).requireSpace(root.uri, Math.addExact(inputBytes, outputBound), outputBound)
+            } catch (error: InsufficientStorageException) {
+                if (error.area == InsufficientStorageException.Area.Output) throw error
+                // CHDMan works on a copy in internal storage, so say that, with the disc's name.
+                throw InsufficientStorageException(
+                    error.area, error.requiredBytes, error.availableBytes,
+                    context.inAppLanguage().getString(
+                        R.string.msg_chd_cache_space,
+                        source.name.orEmpty(),
+                        Formatter.formatShortFileSize(context, error.requiredBytes),
+                        Formatter.formatShortFileSize(context, error.availableBytes),
+                    ),
+                )
+            }
             val workspace = File(context.cacheDir, "chdman/${UUID.randomUUID()}")
             require(workspace.mkdirs()) { "Unable to prepare CHDMan workspace." }
             try {
@@ -86,7 +101,7 @@ class ChdmanRunner(private val context: Context) {
 
                 // Both live in the cache, so a rename moves the output without a second full copy.
                 val retainedOutput = File(context.cacheDir, "chdman-output-${UUID.randomUUID()}.chd")
-                if (!output.renameTo(retainedOutput)) output.copyTo(retainedOutput, overwrite = true)
+                require(output.renameTo(retainedOutput)) { "Unable to retain CHD output." }
                 ConversionResult(
                     output = retainedOutput,
                     originalSourcePaths = stagedFiles.map { fileName ->
@@ -98,6 +113,8 @@ class ChdmanRunner(private val context: Context) {
                 workspace.deleteRecursively()
             }
         }.getOrElse { throw it }
+
+    internal fun inputBytes(root: DocumentFile, path: String): Long = sourceFiles(requireNotNull(root.findRelative(path))).values.sumOf { it.length().coerceAtLeast(0) }
 
     /** The image and, for a .cue or .gdi, every track it references, keyed by file name. */
     private fun sourceFiles(source: DocumentFile): Map<String, DocumentFile> {
@@ -116,20 +133,6 @@ class ChdmanRunner(private val context: Context) {
                 ?: error("Missing track referenced by ${source.name}: $fileName")
         }
         return files
-    }
-
-    /** The staged copy plus an output that, at worst, is as large as the input. */
-    private fun requireCacheSpace(sourceName: String, inputBytes: Long) {
-        val needed = inputBytes * 2
-        val free = context.cacheDir.usableSpace
-        require(free >= needed) {
-            context.inAppLanguage().getString(
-                R.string.msg_chd_cache_space,
-                sourceName,
-                Formatter.formatShortFileSize(context, needed),
-                Formatter.formatShortFileSize(context, free),
-            )
-        }
     }
 
     private fun copyToWorkspace(

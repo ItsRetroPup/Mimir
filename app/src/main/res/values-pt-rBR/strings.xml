@@ -412,4 +412,19 @@
     <string name="stats_saved_value">%1$s economizados</string>
     <string name="stats_since">Contando desde %1$s</string>
     <string name="stats_space_saved">Espaço economizado</string>
+    <string name="organizer_layout_title">Organização</string>
+    <string name="organizer_layout_hint">Escolha como organizar cada jogo com vários discos na pasta. O exemplo mostra dois discos.</string>
+    <string name="tool_xci_to_xcz_description">Comprima imagens de cartuchos do Switch em blocos.</string>
+    <string name="tool_xcz_to_xci_description">Descomprima imagens de cartuchos do Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Iniciar jogos de PS4 instalados</string>
+    <string name="tool_ps4_shortcuts">Atalhos de PS4</string>
+    <string name="tool_ps4_shortcuts_description">Pesquise um título ou informe um ID CUSA e crie um atalho DPT.</string>
+    <string name="tool_switch_description">Comprima ou descomprima pacotes e imagens de cartuchos do Switch.</string>
+    <string name="msg_storage_internal_shared">Armazenamento interno (arquivos temporários e saída)</string>
+    <string name="msg_storage_internal_temporary">Armazenamento temporário interno</string>
+    <string name="msg_storage_output">Armazenamento de saída</string>
+    <string name="msg_storage_needs">%1$s precisa de %2$s; há %3$s disponíveis. Libere espaço e tente novamente.</string>
+    <string name="home_group_convert">Compactar e converter</string>
+    <string name="home_group_organise">Organizar</string>
+    <string name="home_group_create">Atalhos e patches</string>
 </resources>

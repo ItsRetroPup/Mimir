@@ -8,6 +8,8 @@ import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RelativePaths
 import pup.app.mimir.domain.RomArchiveFormat
+import pup.app.mimir.domain.StoragePeak
+import pup.app.mimir.domain.StorageStep
 import java.io.File
 import java.io.OutputStream
 
@@ -28,6 +30,7 @@ class PlanExecutor(private val context: Context) {
         val root = DocumentFile.fromTreeUri(context, rootUri)
             ?: error("Unable to access selected ROM folder.")
 
+        preflightStorage(root, plan)
         var spaceSavedBytes = 0L
         var originalBytes = 0L
         plan.operations.forEachIndexed { index, operation ->
@@ -69,6 +72,8 @@ class PlanExecutor(private val context: Context) {
                 is FileOperation.ZipFile -> {
                     val sourceFile = root.findRelative(operation.sourcePath)
                         ?: error("Missing source file: ${operation.sourcePath}")
+                    val bound = pup.app.mimir.domain.StorageBudget.outputBound(sourceFile.length())
+                    StorageGuard(context).requireSpace(root.uri, if (operation.format == RomArchiveFormat.SevenZip) bound else 0, bound)
                     val target = archiveRom(root, sourceFile, operation, cancellation)
                     val sourceBytes = sourceFile.length().coerceAtLeast(0L)
                     originalBytes += sourceBytes
@@ -86,11 +91,14 @@ class PlanExecutor(private val context: Context) {
                         onProgress = onCurrentOperationProgress,
                     )
                     try {
+                        StorageGuard(context).requireSpace(root.uri, 0, conversion.output.length())
                         val target = createFile(root, operation.targetPath)
-                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
-                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            writeBack(conversion.output, output, onCurrentOperationProgress)
-                        }
+                        try {
+                            context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                                requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                                writeBack(conversion.output, output, onCurrentOperationProgress)
+                            }
+                        } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytesBefore = conversion.originalSourcePaths
                             .filterNot { sourcePath ->
                                 operation.sourcePath.endsWith(".cue", ignoreCase = true) &&
@@ -129,11 +137,14 @@ class PlanExecutor(private val context: Context) {
                         onProgress = onCurrentOperationProgress,
                     )
                     try {
+                        StorageGuard(context).requireSpace(root.uri, 0, conversion.output.length())
                         val target = createFile(root, operation.targetPath)
-                        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
-                            requireNotNull(output) { "Unable to write ${operation.targetPath}" }
-                            writeBack(conversion.output, output, onCurrentOperationProgress)
-                        }
+                        try {
+                            context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                                requireNotNull(output) { "Unable to write ${operation.targetPath}" }
+                                writeBack(conversion.output, output, onCurrentOperationProgress)
+                            }
+                        } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytes = sourceSize(root, operation.sourcePath)
                         originalBytes += sourceBytes
                         spaceSavedBytes += sourceBytes - target.length()
@@ -156,6 +167,39 @@ class PlanExecutor(private val context: Context) {
             onProgress?.invoke(index + 1, plan.operations.size, spaceSavedBytes, originalBytes)
         }
         ExecutionResult(completedOperations = plan.operations.size, stopped = false, spaceSavedBytes = spaceSavedBytes, originalBytes = originalBytes)
+    }
+
+    /**
+     * Early warning before anything is touched. Operations run one at a time, so the queue needs the
+     * peak amount in use at one moment, not the sum of every operation's worst case; sources that are
+     * deleted or replaced hand their space back as the queue advances. Each operation re-checks its
+     * own needs when it starts.
+     */
+    private fun preflightStorage(root: DocumentFile, plan: OperationPlan) {
+        val steps = plan.operations.mapNotNull { operation ->
+            val source = when (operation) {
+                is FileOperation.ConvertWithTool -> operation.sourcePath
+                is FileOperation.ConvertToChd -> operation.sourcePath
+                is FileOperation.ZipFile -> operation.sourcePath
+                else -> return@mapNotNull null
+            }
+            val input = if (operation is FileOperation.ConvertToChd) chdmanRunner.inputBytes(root, source) else sourceSize(root, source)
+            val output = pup.app.mimir.domain.StorageBudget.outputBound(input)
+            when (operation) {
+                is FileOperation.ConvertWithTool ->
+                    if (operation.tool.replacesSource) StorageStep(0L, output, freedBytes = input)
+                    else StorageStep(Math.addExact(input, output), output, freedBytes = if (operation.deleteOriginalFile) input else 0L)
+                is FileOperation.ConvertToChd ->
+                    StorageStep(Math.addExact(input, output), output, freedBytes = if (operation.deleteOriginalFiles) input else 0L)
+                is FileOperation.ZipFile ->
+                    StorageStep(if (operation.format == RomArchiveFormat.SevenZip) output else 0L, output, freedBytes = input)
+                else -> null
+            }
+        }
+        val need = StoragePeak.of(steps)
+        // Compressed Switch outputs receive a precise expanded-size check after header inspection,
+        // before the backend starts. This initial pass checks queue growth and staging capacity.
+        StorageGuard(context).requireSpace(root.uri, need.cacheBytes, need.destinationBytes)
     }
 
     private fun archiveRom(

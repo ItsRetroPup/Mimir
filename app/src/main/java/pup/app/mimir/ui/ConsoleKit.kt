@@ -18,6 +18,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,6 +148,7 @@ internal enum class LegendLeadingMode { Probe, Full, Compact }
 internal val LocalLegendLeadingMode = staticCompositionLocalOf { LegendLeadingMode.Full }
 
 /** The bar along the foot of every screen, like a console's button legend. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LegendBar(
     actions: List<LegendAction>,
@@ -153,34 +157,49 @@ internal fun LegendBar(
 ) {
     val palette = LocalMimirPalette.current
     Surface(color = palette.panel.copy(alpha = 0.94f), modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 2.dp)
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Measure the links with full labels first; if they don't fit beside the legend, draw
-            // them compact instead of cutting every label short.
-            SubcomposeLayout(Modifier.weight(1f)) { constraints ->
-                val fullWidth = subcompose(LegendLeadingMode.Probe) {
-                    CompositionLocalProvider(LocalLegendLeadingMode provides LegendLeadingMode.Probe) {
+        BoxWithConstraints(Modifier.navigationBarsPadding()) {
+            if (maxWidth < 700.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    CompositionLocalProvider(LocalLegendLeadingMode provides LegendLeadingMode.Compact) {
                         Row(verticalAlignment = Alignment.CenterVertically, content = leading)
                     }
-                }.maxOfOrNull { it.measure(Constraints()).width } ?: 0
-                val mode = if (fullWidth <= constraints.maxWidth) LegendLeadingMode.Full else LegendLeadingMode.Compact
-                val placeables = subcompose(LegendLeadingMode.Full) {
-                    CompositionLocalProvider(LocalLegendLeadingMode provides mode) {
-                        Row(verticalAlignment = Alignment.CenterVertically, content = leading)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        actions.filter { it.onClick != null }.forEach { LegendItem(it) }
                     }
-                }.map { it.measure(constraints.copy(minWidth = 0)) }
-                val height = placeables.maxOfOrNull { it.height } ?: 0
-                layout(constraints.maxWidth, height) {
-                    placeables.forEach { it.placeRelative(0, (height - it.height) / 2) }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Measure the links with full labels first; if they don't fit beside the legend, draw
+                    // them compact instead of cutting every label short.
+                    SubcomposeLayout(Modifier.weight(1f)) { constraints ->
+                        val fullWidth = subcompose(LegendLeadingMode.Probe) {
+                            CompositionLocalProvider(LocalLegendLeadingMode provides LegendLeadingMode.Probe) {
+                                Row(verticalAlignment = Alignment.CenterVertically, content = leading)
+                            }
+                        }.maxOfOrNull { it.measure(Constraints()).width } ?: 0
+                        val mode = if (fullWidth <= constraints.maxWidth) LegendLeadingMode.Full else LegendLeadingMode.Compact
+                        val placeables = subcompose(LegendLeadingMode.Full) {
+                            CompositionLocalProvider(LocalLegendLeadingMode provides mode) {
+                                Row(verticalAlignment = Alignment.CenterVertically, content = leading)
+                            }
+                        }.map { it.measure(constraints.copy(minWidth = 0)) }
+                        val height = placeables.maxOfOrNull { it.height } ?: 0
+                        layout(constraints.maxWidth, height) {
+                            placeables.forEach { it.placeRelative(0, (height - it.height) / 2) }
+                        }
+                    }
+                    actions.forEach { LegendItem(it) }
                 }
             }
-            actions.forEach { LegendItem(it) }
         }
     }
 }

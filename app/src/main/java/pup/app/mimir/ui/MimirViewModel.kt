@@ -66,7 +66,7 @@ data class MimirUiState(
     val scanHiddenFolders: Boolean = false,
     val useDarkMode: Boolean = true,
     /** Home lists the tools as rows instead of the memory-card grid. */
-    val homeListView: Boolean = false,
+    val homeListView: Boolean = true,
     val isBusy: Boolean = false,
     val scanProgressLabel: String? = null,
     val operationProgressLabel: String? = null,
@@ -147,7 +147,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { it.canDeleteOriginals && prefs.getBoolean(deleteOriginalsKey(it), false) }
                 .toSet(),
             useDarkMode = prefs.getBoolean(KEY_DARK_MODE, true),
-            homeListView = prefs.getBoolean(KEY_HOME_LIST_VIEW, false),
+            homeListView = prefs.getBoolean(KEY_HOME_LIST_VIEW, true),
             usageStats = statsStore.load(),
         )
     )
@@ -951,7 +951,7 @@ class MimirViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_ESDE_LABEL = "esde_root_label"
         private const val KEY_VITA_SHORTCUT_FORMAT = "vita_shortcut_format"
         private const val KEY_DARK_MODE = "dark_mode"
-        private const val KEY_HOME_LIST_VIEW = "home_list_view"
+        private const val KEY_HOME_LIST_VIEW = "home_list_view_v2" // v2: the list became the default, so earlier grid choices start over
         private const val KEY_SCAN_HIDDEN_FOLDERS = "scan_hidden_folders"
         private const val KEY_PS2_USE_DVD = "chd_ps2_use_dvd"
         private const val KEY_DELETE_ORIGINAL_CHD_FILES = "delete_original_chd_files"

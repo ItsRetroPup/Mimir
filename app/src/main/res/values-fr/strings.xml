@@ -448,4 +448,19 @@
         <item quantity="other">Archiver %1$d ROM sélectionnées en %2$s ? Mimir supprime chaque original une fois son archive écrite.</item>
     </plurals>
     <string name="rom_archive_format">Format d\'archive</string>
+    <string name="organizer_layout_title">Disposition</string>
+    <string name="organizer_layout_hint">Choisissez comment ranger chaque jeu multidisque dans le dossier. Cet exemple comporte deux disques.</string>
+    <string name="tool_xci_to_xcz_description">Compressez les images de cartouches Switch par blocs.</string>
+    <string name="tool_xcz_to_xci_description">Décompressez les images de cartouches Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Lancer les jeux PS4 installés</string>
+    <string name="tool_ps4_shortcuts">Raccourcis PS4</string>
+    <string name="tool_ps4_shortcuts_description">Recherchez un titre ou saisissez un identifiant CUSA pour créer un raccourci DPT.</string>
+    <string name="tool_switch_description">Compressez ou décompressez les paquets et images de cartouches Switch.</string>
+    <string name="msg_storage_internal_shared">Stockage interne (fichiers temporaires et sortie)</string>
+    <string name="msg_storage_internal_temporary">Stockage temporaire interne</string>
+    <string name="msg_storage_output">Stockage de sortie</string>
+    <string name="msg_storage_needs">%1$s nécessite %2$s ; %3$s sont disponibles. Libérez de l’espace et réessayez.</string>
+    <string name="home_group_convert">Compresser et convertir</string>
+    <string name="home_group_organise">Organiser</string>
+    <string name="home_group_create">Raccourcis et correctifs</string>
 </resources>

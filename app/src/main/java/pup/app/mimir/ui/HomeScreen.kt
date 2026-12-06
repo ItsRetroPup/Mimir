@@ -59,6 +59,7 @@ import java.text.Collator
 
 internal enum class AppSection {
     Home,
+    Switch,
     EsDeSystems,
     Zipper,
     Organizer,
@@ -67,8 +68,11 @@ internal enum class AppSection {
     Zcci,
     Nsz,
     NspNsz,
+    XciXcz,
+    XczXci,
     Xiso,
     Vita,
+    Ps4,
     Patcher,
     Stats,
     Licenses,
@@ -100,6 +104,11 @@ internal val utilities = listOf(
         ink = ToolInk(Color(0xFF5B95FF), Color(0xFF2558D0)), reads = "Title IDs", writes = ".psvita  .dpt",
     ),
     ToolEntry(
+        R.string.goal_create_ps4_shortcuts, R.string.tool_ps4_shortcuts, R.string.tool_ps4_shortcuts_description,
+        ToolMode.VitaAppIds, AppSection.Ps4, art = ToolArt.GameCase,
+        ink = ToolInk(Color(0xFF5B95FF), Color(0xFF2558D0)), reads = "CUSA IDs", writes = ".dpt",
+    ),
+    ToolEntry(
         R.string.goal_setup_esde, R.string.tool_esde_systems, R.string.tool_esde_systems_description,
         ToolMode.EsDeSystems, AppSection.EsDeSystems, art = ToolArt.Folders,
         ink = ToolInk(Color(0xFF34D399), Color(0xFF087A53)), reads = "es_systems.xml", writes = "custom_systems",
@@ -108,6 +117,16 @@ internal val utilities = listOf(
         R.string.goal_convert_switch_packages, R.string.tool_nsz_to_nsp, R.string.tool_nsz_to_nsp_description,
         ToolMode.Converter, AppSection.Nsz, ConverterTool.NszNsp, art = ToolArt.SwitchCart,
         ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".nsz", writes = ".nsp",
+    ),
+    ToolEntry(
+        R.string.goal_convert_switch_packages, R.string.tool_xci_to_xcz, R.string.tool_xci_to_xcz_description,
+        ToolMode.Converter, AppSection.XciXcz, ConverterTool.XciXcz, art = ToolArt.SwitchCart,
+        ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".xci", writes = ".xcz",
+    ),
+    ToolEntry(
+        R.string.goal_convert_switch_packages, R.string.tool_xcz_to_xci, R.string.tool_xcz_to_xci_description,
+        ToolMode.Converter, AppSection.XczXci, ConverterTool.XczXci, art = ToolArt.SwitchCart,
+        ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".xcz", writes = ".xci",
     ),
     ToolEntry(
         R.string.goal_patch_rom, R.string.tool_rom_patcher, R.string.tool_rom_patcher_description,
@@ -149,6 +168,14 @@ internal val spaceSavers = listOf(
     ),
 )
 
+internal val switchTools = (utilities + spaceSavers).filter { it.converter?.needsProdKeys == true }
+internal val switchEntry = ToolEntry(
+    R.string.goal_convert_switch_packages, R.string.tool_switch, R.string.tool_switch_description,
+    ToolMode.VitaAppIds, AppSection.Switch, art = ToolArt.SwitchCart,
+    ink = ToolInk(Color(0xFFFF5C93), Color(0xFFC81E5E)), reads = ".nsp  .nsz  .xci  .xcz", writes = ".nsp  .nsz  .xci  .xcz",
+)
+internal val homeTools = (utilities + spaceSavers).filter { it.converter?.needsProdKeys != true } + switchEntry
+
 /**
  * [tools] in alphabetical order of the names shown on screen, so the order follows the app
  * language. The collator applies that language's own rules: accents sort with their base letter in
@@ -167,17 +194,33 @@ internal fun sortedByName(tools: List<ToolEntry>): List<ToolEntry> {
 }
 
 /** The tool shown in [section], or null for the home screen. */
-internal fun toolFor(section: AppSection): ToolEntry? = (utilities + spaceSavers).firstOrNull { it.section == section }
+internal fun toolFor(section: AppSection): ToolEntry? = (utilities + spaceSavers + switchEntry).firstOrNull { it.section == section }
 
 /**
  * Blocks per slot row: room for the fuller slot, so blocks are the same size in both slots. The
  * shorter slot just ends early; it draws no empty placeholder blocks.
  */
 private val SLOT_CELLS = maxOf(utilities.size, spaceSavers.size)
+
+/** The home tools in the groups they appear under, by what you are trying to do. */
+private val homeGroups: List<Pair<Int, Set<AppSection>>> = listOf(
+    R.string.home_group_convert to setOf(AppSection.Zipper, AppSection.ChdMan, AppSection.Rvz, AppSection.Zcci, AppSection.Xiso, AppSection.Switch),
+    R.string.home_group_organise to setOf(AppSection.Organizer, AppSection.EsDeSystems),
+    R.string.home_group_create to setOf(AppSection.Vita, AppSection.Ps4, AppSection.Patcher),
+)
+
+/** [tools] split under their group headings. A list that is not the home list (Switch) stays one group, with no heading. */
+private fun groupTools(tools: List<ToolEntry>): List<Pair<Int?, List<ToolEntry>>> {
+    if (tools.none { tool -> homeGroups.any { tool.section in it.second } }) return listOf(null to tools)
+    val grouped = homeGroups.map { (title, sections) -> title to tools.filter { it.section in sections } }.filter { it.second.isNotEmpty() }.toMutableList()
+    val leftover = tools.filter { tool -> homeGroups.none { tool.section in it.second } }
+    if (leftover.isNotEmpty()) grouped[grouped.lastIndex] = grouped.last().let { it.first to it.second + leftover }
+    return grouped
+}
 private val SLOT_GAP = 14.dp
 private val SLOT_INNER_GAP = 6.dp
 private val BLOCK_LABEL_GAP = 4.dp
-private val MIN_BLOCK_ART = 40.dp
+private val GRID_BLOCK_ART = 68.dp
 private val FORMAT_LABEL_MIN = 64.dp
 
 /**
@@ -193,6 +236,7 @@ internal fun HomeScreen(
     onOpen: (ToolEntry) -> Unit,
     modifier: Modifier = Modifier,
     listView: Boolean = false,
+    availableTools: List<ToolEntry> = homeTools,
 ) {
     var focusedSection by rememberSaveable { mutableStateOf<AppSection?>(null) }
     val focusedTool = focusedSection?.let(::toolFor)
@@ -214,12 +258,6 @@ internal fun HomeScreen(
             .then(if (section == returnSection) Modifier.focusRequester(returnFocus) else Modifier)
             .then(if (section == focusedSection) Modifier.focusRequester(viewFocus) else Modifier)
     }
-    // Room for a slot title and two lines of block name at the current font scale, so a larger
-    // system font shrinks the blocks instead of clipping the names.
-    val typography = MaterialTheme.typography
-    val density = LocalDensity.current
-    val slotTitleHeight = with(density) { typography.titleLarge.lineHeight.toDp() }
-    val blockLabelHeight = with(density) { (typography.labelMedium.lineHeight * 2).toDp() } + BLOCK_LABEL_GAP
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val slots: @Composable (Modifier, Dp) -> Unit = { slotModifier, cellMax ->
@@ -229,10 +267,8 @@ internal fun HomeScreen(
                     .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(SLOT_GAP),
             ) {
-                listOf(
-                    stringResource(R.string.slot_utilities) to utilities,
-                    stringResource(R.string.slot_space_savers) to spaceSavers,
-                ).forEach { (title, tools) ->
+                groupTools(availableTools).forEach { (titleRes, tools) ->
+                    val title = titleRes?.let { stringResource(it) }.orEmpty()
                     if (listView) {
                         ToolListSlot(
                             title = title,
@@ -270,15 +306,13 @@ internal fun HomeScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                BoxWithConstraints(
+                Box(
                     Modifier
                         .weight(0.6f)
                         .fillMaxHeight(),
                 ) {
-                    // Both slots fit the screen without scrolling: size cells from the height too.
-                    val byHeight = ((maxHeight - SLOT_GAP - (slotTitleHeight + SLOT_INNER_GAP + blockLabelHeight) * 2) / 2)
-                        .coerceAtLeast(MIN_BLOCK_ART)
-                    slots(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), byHeight)
+                    // Groups scroll, so cells keep a comfortable size instead of shrinking to fit one screen.
+                    slots(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), GRID_BLOCK_ART)
                 }
                 info(
                     Modifier
@@ -294,7 +328,7 @@ internal fun HomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                slots(Modifier.fillMaxWidth(), Dp.Infinity)
+                slots(Modifier.fillMaxWidth(), GRID_BLOCK_ART)
                 info(Modifier.fillMaxWidth())
             }
         }
@@ -314,33 +348,39 @@ private fun MemorySlot(
     val palette = LocalMimirPalette.current
     val sorted = sortedByName(tools)
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        FittedText(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.text,
-            minScale = 0.75f,
-        )
+        if (title.isNotBlank()) GroupHeader(title)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 10.dp
             // Each block owns an equal share of the row, so its name has the full column even when the
             // art is kept small to fit the screen height.
-            val column = (maxWidth - gap * (SLOT_CELLS - 1)) / SLOT_CELLS
+            // As many columns as fit the art plus a little room for the name, but never fewer than three.
+            val columns = ((maxWidth + gap) / (cellMax + 14.dp + gap)).toInt().coerceIn(3, 6)
+            val column = (maxWidth - gap * (columns - 1)) / columns
             val art = minOf(column, cellMax)
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                sorted.forEach { tool ->
-                    SaveBlock(
-                        tool = tool,
-                        width = column,
-                        artSize = art,
-                        selected = focusedSection == tool.section,
-                        modifier = focusFor(tool.section),
-                        onFocus = { onFocus(tool.section) },
-                        onClick = { onOpen(tool) },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                sorted.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { tool ->
+                            SaveBlock(
+                                tool = tool, width = column, artSize = art,
+                                selected = focusedSection == tool.section,
+                                modifier = focusFor(tool.section),
+                                onFocus = { onFocus(tool.section) },
+                                onClick = { onOpen(tool) },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** A group's heading, in the label style that sits above its tools. */
+@Composable
+private fun GroupHeader(title: String) {
+    val palette = LocalMimirPalette.current
+    FittedText(title, style = MaterialTheme.typography.titleMedium, color = palette.textMuted, minScale = 0.75f, modifier = Modifier.padding(top = 6.dp))
 }
 
 /** A slot in list view: its title, then one full-width row per tool, so D-pad up and down walks them. */
@@ -355,13 +395,8 @@ private fun ToolListSlot(
 ) {
     val palette = LocalMimirPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(SLOT_INNER_GAP)) {
-        FittedText(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.text,
-            minScale = 0.75f,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title.isNotBlank()) GroupHeader(title)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             sortedByName(tools).forEach { tool ->
                 ToolRow(
                     tool = tool,

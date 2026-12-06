@@ -450,4 +450,19 @@
     <string name="stats_saved_value">Zaoszczędzono %1$s</string>
     <string name="stats_since">Liczone od %1$s</string>
     <string name="stats_space_saved">Zaoszczędzone miejsce</string>
+    <string name="organizer_layout_title">Układ</string>
+    <string name="organizer_layout_hint">Wybierz sposób organizowania gier wielopłytowych w folderze. Przykład pokazuje dwie płyty.</string>
+    <string name="tool_xci_to_xcz_description">Kompresuj obrazy kartridży Switch blokowo.</string>
+    <string name="tool_xcz_to_xci_description">Dekompresuj obrazy kartridży Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Uruchamiaj zainstalowane gry PS4</string>
+    <string name="tool_ps4_shortcuts">Skróty PS4</string>
+    <string name="tool_ps4_shortcuts_description">Wyszukaj tytuł lub wpisz identyfikator CUSA i utwórz skrót DPT.</string>
+    <string name="tool_switch_description">Kompresuj lub dekompresuj pakiety i obrazy kartridży Switch.</string>
+    <string name="msg_storage_internal_shared">Pamięć wewnętrzna (pliki tymczasowe i wynik)</string>
+    <string name="msg_storage_internal_temporary">Wewnętrzna pamięć tymczasowa</string>
+    <string name="msg_storage_output">Pamięć docelowa</string>
+    <string name="msg_storage_needs">%1$s wymaga %2$s; dostępne jest %3$s. Zwolnij miejsce i spróbuj ponownie.</string>
+    <string name="home_group_convert">Kompresja i konwersja</string>
+    <string name="home_group_organise">Porządkowanie</string>
+    <string name="home_group_create">Skróty i łatki</string>
 </resources>

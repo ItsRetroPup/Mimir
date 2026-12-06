@@ -360,4 +360,19 @@
     <string name="stats_saved_value">%1$s 節約</string>
     <string name="stats_since">%1$s から集計</string>
     <string name="stats_space_saved">節約した容量</string>
+    <string name="organizer_layout_title">配置</string>
+    <string name="organizer_layout_hint">複数ディスクのゲームをフォルダー内にどう配置するか選びます。例では2枚のディスクを示しています。</string>
+    <string name="tool_xci_to_xcz_description">Switchカートリッジイメージをブロック圧縮します。</string>
+    <string name="tool_xcz_to_xci_description">Switchカートリッジイメージを展開します。</string>
+    <string name="goal_create_ps4_shortcuts">インストール済みのPS4ゲームを起動</string>
+    <string name="tool_ps4_shortcuts">PS4ショートカット</string>
+    <string name="tool_ps4_shortcuts_description">タイトルを検索するかCUSA IDを入力し、DPTショートカットを作成します。</string>
+    <string name="tool_switch_description">Switchのパッケージやカートリッジイメージを圧縮・展開します。</string>
+    <string name="msg_storage_internal_shared">内部ストレージ（一時ファイルと出力）</string>
+    <string name="msg_storage_internal_temporary">内部の一時ストレージ</string>
+    <string name="msg_storage_output">出力先ストレージ</string>
+    <string name="msg_storage_needs">%1$s には %2$s 必要ですが、使用可能な容量は %3$s です。空き容量を確保してからもう一度お試しください。</string>
+    <string name="home_group_convert">圧縮と変換</string>
+    <string name="home_group_organise">整理</string>
+    <string name="home_group_create">ショートカットとパッチ</string>
 </resources>

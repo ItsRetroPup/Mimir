@@ -145,7 +145,9 @@ internal fun MimirScreen(
         tool.converter?.let(onConverterToolSelected)
         currentSection = tool.section
     }
-    val goHome = { currentSection = AppSection.Home }
+    val goHome = {
+        currentSection = if (toolFor(currentSection)?.converter?.needsProdKeys == true) AppSection.Switch else AppSection.Home
+    }
     BackHandler(enabled = currentSection != AppSection.Home, onBack = goHome)
 
     // With a controller or keyboard, focus starts on the screen's first control, or on the save
@@ -265,7 +267,12 @@ internal fun MimirScreen(
                     }
                 },
             ) { innerPadding ->
-                if (currentSection == AppSection.Stats) {
+                if (currentSection == AppSection.Switch) {
+                    HomeScreen(contentFocus, lastToolSection, returnFocus, selectTool,
+                        modifier = Modifier.padding(innerPadding), listView = uiState.homeListView, availableTools = switchTools)
+                } else if (currentSection == AppSection.Ps4) {
+                    Ps4Screen(contentFocus, Modifier.padding(innerPadding))
+                } else if (currentSection == AppSection.Stats) {
                     StatsScreen(uiState.usageStats, contentFocus, Modifier.padding(innerPadding))
                 } else if (currentSection == AppSection.Licenses) {
                     LicensesScreen(contentFocus, onOpenUrl = openUrl, modifier = Modifier.padding(innerPadding))
@@ -671,7 +678,7 @@ private fun ToolScreen(
                             onScanHiddenFoldersChanged = onScanHiddenFoldersChanged,
                             enabled = idle,
                         )
-                        AppSection.Nsz, AppSection.NspNsz -> if (!uiState.nszKeysConfigured) {
+                        AppSection.Nsz, AppSection.NspNsz, AppSection.XciXcz, AppSection.XczXci -> if (!uiState.nszKeysConfigured) {
                             NszKeysImportRow(enabled = idle, onSelect = onSelectNszKeys)
                         }
                         else -> Unit

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import pup.app.mimir.domain.StorageBudget
 import pup.app.mimir.domain.ConverterBackend
 import pup.app.mimir.domain.ConverterTool
 import pup.app.mimir.domain.FileOperation
@@ -35,6 +36,7 @@ class NativeConverterRunner(private val context: Context) {
         }
         val source = root.findRelative(operation.sourcePath)
             ?: error("Missing source image: ${operation.sourcePath}")
+        StorageGuard(context).requireSpace(root.uri, Math.addExact(source.length(), StorageBudget.outputBound(source.length())), StorageBudget.outputBound(source.length()))
         if (operation.tool == ConverterTool.AzaharZcci) requireCompressible3dsRom(source, operation.sourcePath)
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
@@ -66,7 +68,7 @@ class NativeConverterRunner(private val context: Context) {
             }
             converterProgress?.invoke(1f)
             val retainedOutput = File(context.cacheDir, "converter-output-${UUID.randomUUID()}.${operation.tool.outputExtension}")
-            expectedOutput.copyTo(retainedOutput, overwrite = true)
+            require(expectedOutput.renameTo(retainedOutput)) { "Unable to retain converted output." }
             return ConversionResult(retainedOutput)
         } finally {
             workspace.deleteRecursively()
@@ -81,6 +83,7 @@ class NativeConverterRunner(private val context: Context) {
     ): ConversionResult {
         val source = root.findRelative(operation.sourcePath)
             ?: error("Missing source package: ${operation.sourcePath}")
+        StorageGuard(context).requireSpace(root.uri, source.length(), 0)
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
         try {
@@ -94,14 +97,20 @@ class NativeConverterRunner(private val context: Context) {
             }
             // Both directions share this staging and key handling; only the Python entry point differs.
             val pythonFunction = when (operation.tool) {
-                ConverterTool.NszNsp -> "decompress_nsz"
+                ConverterTool.NszNsp, ConverterTool.XczXci -> "decompress_nsz"
                 ConverterTool.NspNsz -> "compress_nsp"
+                ConverterTool.XciXcz -> "compress_xci"
                 else -> error("${operation.tool.displayName} does not run in the embedded Python runtime.")
             }
             val callback = NszConversionCallback(cancellation, onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED))
             if (!Python.isStarted()) {
                 Python.start(AndroidPlatform(context))
             }
+            val module = Python.getInstance().getModule("mimir_nsz")
+            val outputBound = if (operation.tool == ConverterTool.NszNsp || operation.tool == ConverterTool.XczXci) {
+                module.callAttr("estimate_output_size", stagedSource.absolutePath, keysFile.absolutePath).toLong()
+            } else StorageBudget.outputBound(source.length())
+            StorageGuard(context).requireSpace(root.uri, outputBound, outputBound)
             try {
                 Python.getInstance()
                     .getModule("mimir_nsz")
@@ -123,7 +132,7 @@ class NativeConverterRunner(private val context: Context) {
                 "NSZ failed to convert ${operation.sourcePath}."
             }
             val retainedOutput = File(context.cacheDir, "converter-output-${UUID.randomUUID()}.${operation.tool.outputExtension}")
-            expectedOutput.copyTo(retainedOutput, overwrite = true)
+            require(expectedOutput.renameTo(retainedOutput)) { "Unable to retain converted output." }
             Log.i(
                 TAG,
                 "NSZ conversion completed: ${operation.sourcePath} -> ${retainedOutput.length()} bytes " +
@@ -146,7 +155,8 @@ class NativeConverterRunner(private val context: Context) {
         cancellation: OperationCancellation?,
         onProgress: ((Float) -> Unit)?,
     ): File {
-        val stagedSource = File(workspace, source.name ?: error("Source image has no name."))
+        val originalName = source.name ?: error("Source image has no name.")
+        val stagedSource = File(workspace, originalName.substringBeforeLast('.') + "." + originalName.substringAfterLast('.').lowercase())
         val progress = ByteProgress(source.length(), onProgress?.slice(0f, ConversionPhases.STAGED))
         context.contentResolver.openInputStream(source.uri).use { input ->
             requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
@@ -185,7 +195,7 @@ class NativeConverterRunner(private val context: Context) {
         ConverterTool.AzaharZcci -> listOf(
             executable.absolutePath, "-c", source.absolutePath, "-o", workspace.absolutePath,
         )
-        ConverterTool.Chd, ConverterTool.NszNsp, ConverterTool.NspNsz, ConverterTool.XboxXiso ->
+        ConverterTool.Chd, ConverterTool.NszNsp, ConverterTool.NspNsz, ConverterTool.XciXcz, ConverterTool.XczXci, ConverterTool.XboxXiso ->
             error("${tool.displayName} is not run through NativeConverterRunner's command line.")
     }
 

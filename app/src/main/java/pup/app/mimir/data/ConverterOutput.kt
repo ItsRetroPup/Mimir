@@ -28,6 +28,19 @@ class ConverterProgress(private val onProgress: ((Float) -> Unit)?) {
 }
 
 /**
+ * Feeds every line of a child process's output to [onLine] and stops quietly when the pipe breaks.
+ * Stopping a scan or conversion kills the process, which makes the pipe's read fail with an
+ * IOException ("read interrupted"). On a background thread an uncaught one closes the whole app.
+ */
+fun collectLines(input: InputStream, onLine: (String) -> Unit) {
+    try {
+        input.bufferedReader().useLines { lines -> lines.forEach(onLine) }
+    } catch (_: java.io.IOException) {
+        // The process was stopped; whatever was read so far is all there will be.
+    }
+}
+
+/**
  * Reads a converter's combined output, reporting progress for each `\r`- or `\n`-terminated update,
  * and returns the tail of the log for error messages.
  */
@@ -39,20 +52,24 @@ fun readConverterOutput(
     val progress = ConverterProgress(onProgress)
     val log = StringBuilder()
     val update = StringBuilder()
-    input.bufferedReader().use { reader ->
-        while (true) {
-            val value = reader.read()
-            if (value == -1) break
-            val character = value.toChar()
-            if (character == '\r' || character == '\n') {
-                progress.onLine(update.toString())
-                update.clear()
-            } else {
-                update.append(character)
+    try {
+        input.bufferedReader().use { reader ->
+            while (true) {
+                val value = reader.read()
+                if (value == -1) break
+                val character = value.toChar()
+                if (character == '\r' || character == '\n') {
+                    progress.onLine(update.toString())
+                    update.clear()
+                } else {
+                    update.append(character)
+                }
+                log.append(character)
+                if (log.length > maxLogLength) log.delete(0, log.length - maxLogLength)
             }
-            log.append(character)
-            if (log.length > maxLogLength) log.delete(0, log.length - maxLogLength)
         }
+    } catch (_: java.io.IOException) {
+        // The process was stopped and its pipe closed under us; keep what was read.
     }
     progress.onLine(update.toString())
     return log.toString()

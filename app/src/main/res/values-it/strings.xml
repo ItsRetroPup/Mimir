@@ -412,4 +412,19 @@
     <string name="stats_saved_value">%1$s risparmiati</string>
     <string name="stats_since">Conteggio dal %1$s</string>
     <string name="stats_space_saved">Spazio risparmiato</string>
+    <string name="organizer_layout_title">Disposizione</string>
+    <string name="organizer_layout_hint">Scegli come organizzare ogni gioco multidisco nella cartella. L’esempio mostra due dischi.</string>
+    <string name="tool_xci_to_xcz_description">Comprimi le immagini delle cartucce Switch a blocchi.</string>
+    <string name="tool_xcz_to_xci_description">Decomprimi le immagini delle cartucce Switch.</string>
+    <string name="goal_create_ps4_shortcuts">Avvia i giochi PS4 installati</string>
+    <string name="tool_ps4_shortcuts">Collegamenti PS4</string>
+    <string name="tool_ps4_shortcuts_description">Cerca un titolo o inserisci un ID CUSA e crea un collegamento DPT.</string>
+    <string name="tool_switch_description">Comprimi o decomprimi pacchetti e immagini delle cartucce Switch.</string>
+    <string name="msg_storage_internal_shared">Memoria interna (file temporanei e output)</string>
+    <string name="msg_storage_internal_temporary">Memoria temporanea interna</string>
+    <string name="msg_storage_output">Memoria di output</string>
+    <string name="msg_storage_needs">%1$s richiede %2$s; ne sono disponibili %3$s. Libera spazio e riprova.</string>
+    <string name="home_group_convert">Comprimi e converti</string>
+    <string name="home_group_organise">Organizza</string>
+    <string name="home_group_create">Collegamenti e patch</string>
 </resources>
