@@ -63,7 +63,6 @@ internal enum class AppSection {
     EsDeSystems,
     Zipper,
     Organizer,
-    Library,
     ChdMan,
     Rvz,
     Zcci,
@@ -98,11 +97,6 @@ internal val utilities = listOf(
         R.string.goal_fix_multidisc, R.string.tool_multidisc, R.string.tool_multidisc_description,
         ToolMode.MultiDiscOrganizer, AppSection.Organizer, art = ToolArt.DiscStack,
         ink = ToolInk(Color(0xFFFF8A3D), Color(0xFFC2520F)), reads = ".cue  .chd  .iso", writes = ".m3u + folders",
-    ),
-    ToolEntry(
-        R.string.goal_organise_library, R.string.tool_rom_organiser, R.string.tool_rom_organiser_description,
-        ToolMode.VitaAppIds, AppSection.Library, art = ToolArt.VerifiedFolder,
-        ink = ToolInk(Color(0xFF34D399), Color(0xFF087A53)), reads = "ROMs + DATs", writes = "Names + folders",
     ),
     ToolEntry(
         R.string.goal_create_vita_shortcuts, R.string.tool_vita_shortcuts, R.string.tool_vita_shortcuts_description,
@@ -211,7 +205,7 @@ private val SLOT_CELLS = maxOf(utilities.size, spaceSavers.size)
 /** The home tools in the groups they appear under, by what you are trying to do. */
 private val homeGroups: List<Pair<Int, Set<AppSection>>> = listOf(
     R.string.home_group_convert to setOf(AppSection.Zipper, AppSection.ChdMan, AppSection.Rvz, AppSection.Zcci, AppSection.Xiso, AppSection.Switch),
-    R.string.home_group_organise to setOf(AppSection.Library, AppSection.Organizer, AppSection.EsDeSystems),
+    R.string.home_group_organise to setOf(AppSection.Organizer, AppSection.EsDeSystems),
     R.string.home_group_create to setOf(AppSection.Vita, AppSection.Ps4, AppSection.Patcher),
 )
 
