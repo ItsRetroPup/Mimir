@@ -13,7 +13,11 @@ import kotlin.concurrent.thread
 /** Reconstructs into a disposable workspace; library containers are always read-only. */
 internal class DeepDiscScanner(private val context: Context) {
     fun scan(source: DocumentFile, extension: String, root: Uri, checkActive: () -> Unit, progress: (String) -> Unit): List<LibraryContent> {
-        val workspace = File(context.cacheDir, "deep-scan/${UUID.randomUUID()}")
+        // A crash or kill mid-scan leaves a multi-gigabyte workspace behind. Anything in the folder
+        // that this process is not using belongs to an earlier run, so clear it before starting.
+        File(context.cacheDir, "deep-scan").listFiles()?.filter { it.name !in active }?.forEach { it.deleteRecursively() }
+        val workspaceName = UUID.randomUUID().toString()
+        val workspace = File(context.cacheDir, "deep-scan/$workspaceName")
         val compressed = source.length()
         var chdKind = ChdKind.Other
         val expanded = context.withImageReader(source.uri) { reader, size ->
@@ -33,8 +37,9 @@ internal class DeepDiscScanner(private val context: Context) {
         if (extension == "chd") require(chdKind != ChdKind.Other) { "This CHD is not a supported CD/DVD image." }
         StorageGuard(context).requireSpace(root, Math.addExact(compressed, StorageBudget.outputBound(expanded)), 0)
         progress("Deep scan: ${source.name} · temporary space about ${android.text.format.Formatter.formatFileSize(context, compressed + expanded)}")
-        require(workspace.mkdirs())
+        active += workspaceName
         try {
+            require(workspace.mkdirs())
             val staged = File(workspace, "source.$extension")
             requireNotNull(context.contentResolver.openInputStream(source.uri)).use { input -> staged.outputStream().use { output ->
                 val buffer = ByteArray(1024 * 1024)
@@ -58,13 +63,14 @@ internal class DeepDiscScanner(private val context: Context) {
                 run(listOf(tool, "extractdvd", "-i", staged.path, "-o", output.path), checkActive)
             }
             return listOf(LibraryContent("disc.iso", output.inputStream().use { RomFingerprint.read(it, checkActive) }))
-        } finally { workspace.deleteRecursively() }
+        } finally { workspace.deleteRecursively(); active -= workspaceName }
     }
+    private companion object { val active: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet() }
     private fun binary(name: String): String = File(context.applicationInfo.nativeLibraryDir, name).also { require(it.canExecute()) { "Missing deep-scan backend: $name" } }.path
     private fun run(command: List<String>, checkActive: () -> Unit): String {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         val output = StringBuilder()
-        val reader = thread(isDaemon = true) { process.inputStream.bufferedReader().useLines { lines -> lines.forEach { synchronized(output) { if (output.length < 16000) output.appendLine(it) } } } }
+        val reader = thread(isDaemon = true) { collectLines(process.inputStream) { line -> synchronized(output) { if (output.length < 16000) output.appendLine(line) } } }
         try {
             while (process.isAlive) { checkActive(); Thread.sleep(100) }
             reader.join()

@@ -135,6 +135,29 @@ class LibraryDeviceTest {
         assertEquals(bytes.inputStream().use { RomFingerprint.read(it) }, contents.single().hash)
         assertTrue(chd.exists())
     }
+    /** Stopping used to kill the app: the killed converter's output pipe threw on a background thread. */
+    @Test fun testStoppingDeepScanMidConversionDoesNotCrash() {
+        val raw = File(root, "disc.iso")
+        val random = java.util.Random(7)
+        raw.outputStream().use { out -> val chunk = ByteArray(1024 * 1024); repeat(48) { random.nextBytes(chunk); out.write(chunk) } }
+        val binary = File(app.applicationInfo.nativeLibraryDir, "libchdman.so")
+        val chd = File(root, "disc.chd")
+        val process = ProcessBuilder(binary.path, "createdvd", "-i", raw.path, "-o", chd.path).redirectErrorStream(true).start()
+        assertEquals(process.inputStream.bufferedReader().readText(), 0, process.waitFor())
+        raw.delete()
+        val source = requireNotNull(DocumentFile.fromTreeUri(app, uri)?.findFile("disc.chd"))
+        val workspaces = File(app.cacheDir, "deep-scan")
+        var stopped = false
+        try {
+            DeepDiscScanner(app).scan(source, "chd", uri, {
+                // Stop once the converter is running, which is when it has started writing its output.
+                if (workspaces.walkTopDown().any { it.name == "disc.iso" }) { stopped = true; throw OperationStoppedException("Stopped.") }
+            }, {})
+        } catch (_: OperationStoppedException) {}
+        Thread.sleep(1500) // Give the reader thread time to hit the broken pipe; a crash fails the whole run.
+        assertTrue("Stop was never requested while the converter ran", stopped)
+        assertTrue(workspaces.walkTopDown().none { it.isFile })
+    }
     @Test fun testNativeRvzDeepScanRoundTrip() {
         val raw = File(root, "gc.iso")
         val bytes = ByteArray(2 * 1024 * 1024)
