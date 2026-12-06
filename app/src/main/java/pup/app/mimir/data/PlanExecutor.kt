@@ -249,6 +249,28 @@ class PlanExecutor(private val context: Context) {
         }
     }
 
+    /**
+     * Deletes work files that a killed or crashed batch left in the app cache. A normal run deletes
+     * its own, but if the app dies mid-conversion they stay behind, and each one can be gigabytes.
+     * Only call this when no batch is running.
+     */
+    fun clearLeftoverWork() {
+        val cache = context.cacheDir
+        listOf("converter", "chdman").forEach { File(cache, it).deleteRecursively() }
+        cache.listFiles()
+            ?.filter { file ->
+                file.isFile && (
+                    LEFTOVER_PREFIXES.any { file.name.startsWith(it) } ||
+                        (file.name.startsWith("rom-") && file.name.endsWith(".7z"))
+                    )
+            }
+            ?.forEach { it.delete() }
+    }
+
+    private companion object {
+        val LEFTOVER_PREFIXES = listOf("converter-output-", "chdman-output-")
+    }
+
     fun deleteOutputFile(rootUri: Uri, relativePath: String): Result<Unit> = runCatching {
         val root = DocumentFile.fromTreeUri(context, rootUri)
             ?: error("Unable to access selected output folder.")

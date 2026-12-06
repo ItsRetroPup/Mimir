@@ -185,6 +185,9 @@
     </plurals>
     <string name="msg_changes_applied">변경 사항을 적용했습니다.</string>
     <string name="msg_conversion_stopped">변환을 중지했습니다.</string>
+    <string name="work_channel_name">백그라운드 작업</string>
+    <string name="work_notification_title">게임 처리 중</string>
+    <string name="work_notification_text">화면이 꺼져 있어도 Mimir가 계속 작업합니다. 앱을 열어 진행 상황을 확인하세요.</string>
     <string name="msg_apply_failed">적용에 실패했습니다.</string>
     <string name="scan_start_multidisc">ROM 파일에서 멀티 디스크 게임을 스캔하는 중…</string>
     <string name="scan_start_zip">ROM 파일에서 지원 형식을 검색하는 중…</string>

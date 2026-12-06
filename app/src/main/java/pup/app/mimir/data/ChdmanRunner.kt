@@ -82,7 +82,9 @@ class ChdmanRunner(private val context: Context) {
                 converterProgress?.invoke(0f)
                 var log = ""
                 val logReader = thread(start = true, isDaemon = true) {
-                    log = readConverterOutput(process.inputStream, converterProgress, MAX_LOG_LENGTH)
+                    // An exception thrown on a plain thread like this one closes the whole app, so a read
+                // error (Stop closes the stream while it is being read) only ends the log here.
+                log = runCatching { readConverterOutput(process.inputStream, converterProgress, MAX_LOG_LENGTH) }.getOrDefault("")
                 }
                 while (process.isAlive) {
                     if (cancellation?.shouldInterruptCurrentOperation() == true) {

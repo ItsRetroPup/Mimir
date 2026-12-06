@@ -247,6 +247,9 @@
     </plurals>
     <string name="msg_changes_applied">Changes applied.</string>
     <string name="msg_conversion_stopped">Conversion stopped.</string>
+    <string name="work_channel_name">Background work</string>
+    <string name="work_notification_title">Working on your games</string>
+    <string name="work_notification_text">Mimir keeps going while the screen is off. Open it to see progress.</string>
     <string name="msg_apply_failed">Apply failed.</string>
     <string name="scan_start_multidisc">Scanning ROM files for multi-disc games…</string>
     <string name="scan_start_zip">Scanning ROM files for supported formats…</string>

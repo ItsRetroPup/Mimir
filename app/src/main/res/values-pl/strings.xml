@@ -248,6 +248,9 @@
     </plurals>
     <string name="msg_changes_applied">Zmiany zastosowane.</string>
     <string name="msg_conversion_stopped">Konwersja zatrzymana.</string>
+    <string name="work_channel_name">Praca w tle</string>
+    <string name="work_notification_title">Przetwarzanie gier</string>
+    <string name="work_notification_text">Mimir działa dalej przy wyłączonym ekranie. Otwórz aplikację, aby zobaczyć postęp.</string>
     <string name="msg_apply_failed">Zastosowanie nie powiodło się.</string>
     <string name="scan_start_multidisc">Skanowanie plików ROM pod kątem gier wielopłytowych…</string>
     <string name="scan_start_zip">Skanowanie plików ROM pod kątem obsługiwanych formatów…</string>

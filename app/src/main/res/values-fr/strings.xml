@@ -256,6 +256,9 @@
     </plurals>
     <string name="msg_changes_applied">Modifications appliquées.</string>
     <string name="msg_conversion_stopped">Conversion arrêtée.</string>
+    <string name="work_channel_name">Travail en arrière-plan</string>
+    <string name="work_notification_title">Traitement de vos jeux</string>
+    <string name="work_notification_text">Mimir continue même écran éteint. Ouvrez l\'app pour voir la progression.</string>
     <string name="msg_apply_failed">Échec de l\'application.</string>
     <string name="scan_start_multidisc">Analyse des fichiers ROM pour les jeux multidisques…</string>
     <string name="scan_start_zip">Analyse des fichiers ROM pour les formats pris en charge…</string>

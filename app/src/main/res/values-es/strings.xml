@@ -225,6 +225,9 @@
     </plurals>
     <string name="msg_changes_applied">Cambios aplicados.</string>
     <string name="msg_conversion_stopped">Conversión detenida.</string>
+    <string name="work_channel_name">Trabajo en segundo plano</string>
+    <string name="work_notification_title">Procesando tus juegos</string>
+    <string name="work_notification_text">Mimir sigue trabajando con la pantalla apagada. Ábrelo para ver el progreso.</string>
     <string name="msg_apply_failed">Error al aplicar.</string>
     <string name="scan_start_multidisc">Analizando archivos de ROM en busca de juegos multidisco…</string>
     <string name="scan_start_zip">Buscando formatos compatibles en los archivos ROM…</string>
