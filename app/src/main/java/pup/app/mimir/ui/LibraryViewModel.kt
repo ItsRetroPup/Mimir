@@ -38,6 +38,10 @@ internal class LibraryViewModel(application: Application) : AndroidViewModel(app
         repository.importDat(uri)
         state.update { it.copy(dats = repository.catalogues(), scan = null, matches = emptyList(), renames = emptyMap(), selected = emptySet(), status = "DAT imported") }
     }
+    fun importDatFolder(uri: Uri) = runJob {
+        val result = repository.importDatFolder(uri, ::checkActive)
+        state.update { it.copy(dats = repository.catalogues(), scan = null, matches = emptyList(), renames = emptyMap(), selected = emptySet(), status = result.summary()) }
+    }
     fun removeDat(file: String) = runJob { repository.removeDat(file); state.update { it.copy(dats = repository.catalogues(), scan = null, matches = emptyList(), renames = emptyMap(), selected = emptySet()) } }
     fun loadSources() = runJob { val sources = repository.downloadSources(); state.update { it.copy(sources = sources) } }
     fun download(url: String) = runJob {

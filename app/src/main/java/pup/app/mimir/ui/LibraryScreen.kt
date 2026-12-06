@@ -28,6 +28,7 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
     var sources by remember { mutableStateOf(false) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(model::setFolder) }
     val datPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::importDat) }
+    val datFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(model::importDatFolder) }
     val palette = LocalMimirPalette.current
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -45,6 +46,7 @@ internal fun LibraryScreen(contentFocus: FocusRequester, modifier: Modifier = Mo
             OutlinedButton(onClick = { datPicker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import DAT / ZIP") }
             OutlinedButton(onClick = { sources = true }, enabled = !state.busy) { Text("Download DATs") }
         }
+        OutlinedButton(onClick = { datFolderPicker.launch(null) }, enabled = !state.busy) { Text("Import DATs from a folder") }
         if (state.dats.isEmpty()) Text("Import or download a system DAT to identify and rename its games. Files are matched by content, not their current names.", color = palette.textMuted)
         state.dats.forEach { dat ->
             DataRow {

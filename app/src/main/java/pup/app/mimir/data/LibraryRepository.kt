@@ -38,7 +38,8 @@ internal class LibraryRepository(private val context: Context) {
             } else saveDat(readLimited(input), label)
         }
     }
-    fun saveDat(bytes: ByteArray, source: String) {
+    /** Returns true when an existing DAT with the same provider and system was replaced. */
+    fun saveDat(bytes: ByteArray, source: String): Boolean {
         val parsed = bytes.inputStream().use { DatXml.read(it, source) }
         val provider = DatStorageKey.provider(bytes, source)
         val stem = DatStorageKey.stem(provider, parsed.system)
@@ -46,10 +47,56 @@ internal class LibraryRepository(private val context: Context) {
         try {
             temp.writeBytes(bytes)
             val target = File(datDirectory, "$stem.dat")
+            val replaced = target.isFile
             require(temp.renameTo(target)) { "Unable to save DAT." }
             File(datDirectory, "$stem.source").writeText(source)
             removeLegacyCopy(parsed.system, provider)
+            return replaced
         } finally { temp.delete() }
+    }
+    /**
+     * Copies every .dat, .xml and .zip found in a folder (and its subfolders) into the app. One bad file never stops the rest:
+     * it is counted as rejected. Only Stop cancels the import.
+     */
+    fun importDatFolder(treeUri: Uri, checkActive: () -> Unit): DatImportResult {
+        val files = linkedMapOf<String, ListedFile>()
+        listFolder(treeUri, DocumentsContract.getTreeDocumentId(treeUri), "", files, checkActive)
+        var total = DatImportResult()
+        files.values.filter { it.name.substringAfterLast('.').lowercase() in setOf("dat", "xml", "zip") }.forEach { file ->
+            checkActive()
+            total += importOne(file, checkActive)
+        }
+        return total
+    }
+    private fun importOne(file: ListedFile, checkActive: () -> Unit): DatImportResult {
+        var result = DatImportResult()
+        fun save(bytes: ByteArray, source: String) {
+            result += runCatching { saveDat(bytes, source) }.fold({ if (it) DatImportResult(replaced = 1) else DatImportResult(added = 1) }, { DatImportResult(rejected = 1) })
+        }
+        val opened = runCatching {
+            requireNotNull(context.contentResolver.openInputStream(file.uri)).use { input ->
+                if (file.name.endsWith(".zip", true)) {
+                    ZipInputStream(input.buffered()).use { zip ->
+                        var found = false
+                        while (true) {
+                            checkActive()
+                            val entry = zip.nextEntry ?: break
+                            if (!entry.isDirectory && entry.name.substringAfterLast('.').lowercase() in setOf("dat", "xml")) {
+                                found = true
+                                val bytes = runCatching { readLimited(zip) }.getOrNull()
+                                if (bytes == null) result += DatImportResult(rejected = 1) else save(bytes, "${file.name} / ${entry.name}")
+                            }
+                            zip.closeEntry()
+                        }
+                        if (!found) result += DatImportResult(rejected = 1)
+                    }
+                } else save(readLimited(input), file.name)
+            }
+        }
+        // Stop must not be swallowed as a rejected file.
+        checkActive()
+        if (opened.isFailure) result += DatImportResult(rejected = 1)
+        return result
     }
     /** Older versions stored DATs as "<system>.dat". Drop that copy once a DAT from the same provider replaces it. */
     private fun removeLegacyCopy(system: String, provider: String) {
