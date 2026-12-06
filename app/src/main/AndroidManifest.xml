@@ -16,6 +16,7 @@
         android:theme="@style/Theme.Mimir">
         <activity
             android:name="pup.app.mimir.MainActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
