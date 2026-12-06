@@ -222,12 +222,20 @@ internal class LibraryRepository(private val context: Context) {
         val rewrites = scan.references.mapValues { (path, text) -> LibraryNaming.rewriteReferences(path, text, moves) }
             .filter { (path, text) -> text != scan.references[path] && path !in moves }
         rewrites.keys.forEach { checkStamp(scan, it) }
-        val needed = moves.keys.sumOf { scan.stamps[it]?.first ?: 0L }
-        StorageGuard(context).requireSpace(rootUri, 0, needed)
+        // A same-folder rename is instant, atomic and keeps the file's bytes, so it needs no copy and
+        // no verification. Everything else (other folders, playlists whose text changes, providers
+        // without rename support) is copied and verified, then the original is removed.
+        val renames = moves.filter { (source, target) ->
+            scan.references[source] == null && RenameStrategy.isSameFolderRename(source, target) && supportsRename(scan.files[source])
+        }
+        val copies = moves - renames.keys
+        StorageGuard(context).requireSpace(rootUri, 0, copies.keys.sumOf { scan.stamps[it]?.first ?: 0L })
         val created = mutableListOf<DocumentFile>()
         val rewritten = mutableListOf<String>()
+        val renamed = mutableListOf<Pair<Uri, String>>() // new location and the original name
+        val copiedLate = mutableListOf<String>()
         try {
-            moves.forEach { (source, target) ->
+            copies.forEach { (source, target) ->
                 checkActive()
                 require(root.findRelative(target) == null) { "Target appeared since the scan: $target" }
                 val file = create(root, target)
@@ -239,14 +247,45 @@ internal class LibraryRepository(private val context: Context) {
             checkActive()
             // Restore playlist contents if any update fails. Originals are still present at this point.
             rewrites.forEach { (path, text) -> rewritten += path; writeText(requireNotNull(root.findRelative(path)), text) }
+            // Renames come last and never check for Stop in between: half a batch renamed would leave
+            // playlists pointing at the wrong names. A failure puts every renamed file back.
+            renames.forEach { (source, target) ->
+                val file = requireNotNull(root.findRelative(source)) { "Missing source: $source" }
+                require(root.findRelative(target) == null) { "Target appeared since the scan: $target" }
+                val newUri = renameInPlace(file, RelativePaths.nameOf(target))
+                if (newUri != null) renamed += newUri to RelativePaths.nameOf(source)
+                else {
+                    // The provider refused after all: fall back to the verified copy for this file.
+                    val copy = create(root, target)
+                    created += copy
+                    copyVerified(file, copy, checkActive)
+                    copiedLate += source
+                }
+            }
         } catch (error: Exception) {
+            renamed.asReversed().forEach { (uri, originalName) -> runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, originalName) } }
             rewritten.forEach { path -> runCatching { writeText(requireNotNull(root.findRelative(path)), requireNotNull(scan.references[path])) } }
             created.forEach { it.delete() }
             throw error
         }
         // Every target and reference is committed before any original is removed.
-        moves.keys.forEach { source -> require(root.findRelative(source)?.delete() == true) { "Targets saved, but unable to remove original: $source" } }
+        (copies.keys + copiedLate).forEach { source -> require(root.findRelative(source)?.delete() == true) { "Targets saved, but unable to remove original: $source" } }
         return changes.size
+    }
+    private fun supportsRename(uri: Uri?): Boolean = uri != null && runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { cursor ->
+            cursor.moveToFirst() && cursor.getInt(0) and android.provider.DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0
+        }
+    }.getOrNull() == true
+    /** Renames through the provider and confirms the name stuck. Null means nothing changed; use a copy instead. */
+    private fun renameInPlace(file: DocumentFile, newName: String): Uri? {
+        val originalName = requireNotNull(file.name)
+        val result = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, file.uri, newName) }.getOrNull() ?: return null
+        if (DocumentFile.fromSingleUri(context, result)?.name == newName) return result
+        // Some providers adjust names they dislike. Put it back rather than leave a surprise.
+        val restored = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, result, originalName) }.getOrNull()
+        check(restored != null) { "Storage provider changed the file name and it could not be restored: $originalName" }
+        return null
     }
     fun cleanDuplicates(rootUri: Uri, scan: LibraryScan, replacements: Map<String, String>, reviewFolder: Uri?, checkActive: () -> Unit): Int {
         require(replacements.isNotEmpty()) { "No duplicate copies selected." }
