@@ -48,11 +48,25 @@ internal class LibraryRepository(private val context: Context) {
             File(datDirectory, "$stem.source").writeText(source)
         } finally { temp.delete() }
     }
+    /** Opens a Redump URL and follows redirects by hand, so every hop is checked against [RedumpUrlPolicy]. */
+    private fun openRedump(start: java.net.URL): java.net.HttpURLConnection {
+        var current = start
+        repeat(RedumpUrlPolicy.MAX_REDIRECTS + 1) {
+            require(RedumpUrlPolicy.isAllowed(current)) { "Use an official Redump DAT download link." }
+            val connection = current.openConnection() as java.net.HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 15000; connection.readTimeout = 30000
+            if (connection.responseCode !in setOf(301, 302, 303, 307, 308)) return connection
+            val next = RedumpUrlPolicy.redirectTarget(current, connection.getHeaderField("Location"))
+            connection.disconnect()
+            current = requireNotNull(next) { "Redump redirected somewhere that is not an official download link." }
+        }
+        error("Redump redirected too many times.")
+    }
     fun downloadDat(url: String) {
         val parsed = java.net.URL(url)
-        require(parsed.protocol == "https" && parsed.host in setOf("redump.info", "www.redump.info")) { "Use an official Redump DAT download link." }
-        val connection = parsed.openConnection() as java.net.HttpURLConnection
-        connection.connectTimeout = 15000; connection.readTimeout = 30000
+        require(RedumpUrlPolicy.isAllowed(parsed)) { "Use an official Redump DAT download link." }
+        val connection = openRedump(parsed)
         try {
             require(connection.responseCode in 200..299) { "DAT download failed: HTTP ${connection.responseCode}" }
             val bytes = connection.inputStream.use(::readLimited)
@@ -70,8 +84,7 @@ internal class LibraryRepository(private val context: Context) {
         } finally { connection.disconnect() }
     }
     fun downloadSources(): List<Pair<String, String>> {
-        val connection = java.net.URL("https://redump.info/downloads").openConnection() as java.net.HttpURLConnection
-        connection.connectTimeout = 15000; connection.readTimeout = 30000
+        val connection = openRedump(java.net.URL("https://redump.info/downloads"))
         try {
             require(connection.responseCode in 200..299) { "Unable to load Redump systems." }
             val html = connection.inputStream.use { String(readLimited(it), Charsets.UTF_8) }
