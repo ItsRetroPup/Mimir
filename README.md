@@ -11,6 +11,13 @@
 Mimir is an open source Android toolkit for retro handheld owners. It tidies, converts and shrinks
 your game library right on the device. File-changing workflows show you what will change before you confirm.
 
+## Video Guide
+<p align="center">
+<img width="1280" height="720" alt="maxresdefault" src="https://github.com/user-attachments/assets/2dab615d-0e77-4dda-a9d4-b2bb54378b86" />
+
+[Feature Showcase Video Here!](https://www.youtube.com/watch?v=EZ3KD1OhbNE)
+</p>
+
 ## What Mimir does
 
 - **ROM Organiser:** identify games with No-Intro or Redump XML DATs, preview canonical names,
