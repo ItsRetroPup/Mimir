@@ -9,3 +9,5 @@ local.properties
 keystore.properties
 DESIGN/
 .DS_Store
+__pycache__/
+*.pyc
