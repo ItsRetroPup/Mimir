@@ -27,20 +27,35 @@ def run(directory):
     seed.write_bytes(header)
     source = folder / "fixture.xci"
     payload = b"Mimir synthetic fixture\n" * 4096
+    # Laid out like a cartridge: update and normal come before secure, and come out of
+    # compression empty, which is the case that broke real XCIs (#30).
+    partitions = (("update", {"firmware.bin": b"U" * 0x3000}), ("normal", {}), ("secure", {"fixture.txt": payload}))
     with Xci.XciStream(str(source), originalXciPath=seed) as writer:
-        writer.hfs0.written = False
-        target = writer.hfs0.add("secure", 0)
-        with Hfs0.Hfs0Stream(target, writer.f) as partition:
-            partition.add("fixture.txt", len(payload)).write(payload)
-        size = (partition.actualSize + 0x1ff) & ~0x1ff
-        writer.hfs0.resize("secure", size)
-        writer.hfs0.addpos += size
+        for name, files in partitions:
+            writer.hfs0.written = False
+            target = writer.hfs0.add(name, 0)
+            with Hfs0.Hfs0Stream(target, writer.f) as partition:
+                for file_name, data in files.items():
+                    partition.add(file_name, len(data)).write(data)
+                size = adapter._hfs0_partition_size(partition.actualSize)
+            writer.hfs0.resize(name, size)
+            writer.hfs0.addpos += size
     old_load = adapter._load_keys
     adapter._load_keys = lambda _: None  # Synthetic files contain no encrypted NCA.
     try:
         compressed = folder / "fixture.xcz"
         adapter.compress_xci(str(source), str(compressed), "", Callback())
         assert compressed.is_file()
+        packed = Xci.Xci()
+        packed.open(str(compressed), "rb")
+        try:
+            layout = [(p._path, p.offset, p.size) for p in packed.hfs0]
+        finally:
+            packed.close()
+        assert [name for name, _, _ in layout] == ["update", "normal", "secure"], layout
+        offsets = [offset for _, offset, _ in layout]
+        assert len(set(offsets)) == len(offsets), f"XCZ partitions overlap: {layout}"
+        assert all(size >= 0x200 for _, _, size in layout), layout
         estimate = adapter.estimate_output_size(str(compressed), "")
         assert estimate >= len(payload)
         restored = folder / "restored"
