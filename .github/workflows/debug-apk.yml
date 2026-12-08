@@ -1,0 +1,57 @@
+name: Debug APK
+
+# Builds an installable debug APK for pull requests, so fixes can be handed to testers.
+# The debug build's app ID ends in .debug, so it installs alongside the release app.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # shared/ is the private Mimir-Desktop repo. CORE_DEPLOY_KEY is a read-only deploy key on it.
+      - name: Fetch shared/core submodule
+        env:
+          CORE_DEPLOY_KEY: ${{ secrets.CORE_DEPLOY_KEY }}
+        run: |
+          if [ -z "$CORE_DEPLOY_KEY" ]; then
+            echo "::error::Add the CORE_DEPLOY_KEY secret (read-only deploy key for ItsRetroPup/Mimir-Desktop)."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/core_deploy_key"
+          printf '%s\n' "$CORE_DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git -c url."git@github.com:".insteadOf="https://github.com/" submodule update --init --recursive
+          rm -f "$key"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Chaquopy runs pip with a build-machine Python of the same version as the app's (3.13).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimir-debug-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
