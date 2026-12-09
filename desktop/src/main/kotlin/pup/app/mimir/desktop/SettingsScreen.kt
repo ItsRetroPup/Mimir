@@ -51,6 +51,10 @@ internal fun SettingsScreen(storage: AppStorage, runtime: RuntimeBundle, prefs: 
             Choice("CHDMan CPU use", prefs.cpuThreads, CpuLimit.choices(), { CpuLimit.label(it) }, true) { save(prefs.copy(cpuThreads = it)) }
             Row(verticalAlignment = Alignment.CenterVertically) { Switch(prefs.lowPriority, { save(prefs.copy(lowPriority = it)) }); Spacer(Modifier.width(12.dp)); Text("Run CHDMan at low priority (macOS and Linux)") }
         }
+        SettingsCard("Existing files") {
+            Choice("If an output already exists", prefs.conflictPolicy, ConflictPolicy.entries, { it.label }, true) { save(prefs.copy(conflictPolicy = it)) }
+            Text(prefs.conflictPolicy.help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         SettingsCard("Converter tools") {
             DesktopTool.entries.filter { runtime.required(it).isNotEmpty() }.forEach { tool ->
                 Text("${tool.title}: ${runtime.availability(tool) ?: "Installed · integrity checked before use"}", style = MaterialTheme.typography.bodyMedium)

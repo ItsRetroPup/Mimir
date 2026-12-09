@@ -55,6 +55,25 @@ class DesktopIntegrationTest {
         assertTrue(Files.exists(cue) && Files.exists(t1) && Files.exists(t2))
         assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } } // never overwrites
     }
+    @Test fun conflictPolicyDecidesWhatHappensToExistingOutputs() {
+        val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.rvz"), ByteArray(64))
+        Files.write(root.resolve("Game.iso"), ByteArray(8))
+        fun scan(policy: ConflictPolicy) = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root, conflictPolicy = policy))
+        // Ask and Overwrite keep the existing output in the preview, marked by its stamp.
+        assertNotNull(scan(ConflictPolicy.Ask).items.single { it.title == "Game.rvz" }.targetStamp)
+        assertNotNull(scan(ConflictPolicy.Overwrite).items.single { it.title == "Game.rvz" }.targetStamp)
+        // Skip leaves the game out and says why.
+        val skipped = scan(ConflictPolicy.Skip)
+        assertEquals(listOf("Other.rvz"), skipped.items.map { it.title }); assertTrue(skipped.notices.any { it.contains("Game.rvz") })
+        // Keep both plans a numbered name and never touches the old file.
+        val both = scan(ConflictPolicy.KeepBoth).items.single { it.title == "Game.rvz" }
+        assertEquals(root.resolve("Game (2).iso").toString(), both.target); assertNull(both.targetStamp)
+    }
+    @Test fun keepBothNumbersExistingFoldersToo() {
+        val root = dir(); chdFile(root, "game.chd", 5); Files.createDirectory(root.resolve("game"))
+        assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root)).items.isEmpty())
+        assertEquals(root.resolve("game (2)").toString(), LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root, conflictPolicy = ConflictPolicy.KeepBoth)).items.single().target)
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()

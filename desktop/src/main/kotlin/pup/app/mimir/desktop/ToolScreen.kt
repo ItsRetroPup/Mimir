@@ -60,8 +60,13 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (!canScan) return
         scanning = true; val stop = StopToken(); token = stop
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists), stop) } }
-                .onSuccess { preview = it; selected = it.items.filter { item -> item.targetStamp == null }.map { item -> item.id }.toSet() }
+            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists, prefs.conflictPolicy), stop) } }
+                .onSuccess {
+                    preview = it
+                    // Overwrite policy ticks everything and allows replacing; Ask leaves existing outputs unticked.
+                    overwrite = prefs.conflictPolicy == ConflictPolicy.Overwrite
+                    selected = it.items.filter { item -> item.targetStamp == null || overwrite }.map { item -> item.id }.toSet()
+                }
                 .onFailure { notify(it.message.orEmpty()) }
             scanning = false
         }
@@ -120,6 +125,10 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             if (tool == DesktopTool.Nsz) Choice("Compression", nsz.preset(), NszPreset.entries, { it.label }, !scanning) { picked ->
                 if (picked != NszPreset.Custom) { nsz = nsz.copy(mode = picked.mode, level = picked.level); invalidate() }
             }
+        }
+        if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Choice("If the output already exists", prefs.conflictPolicy, ConflictPolicy.entries, { it.label }, !scanning) { savePrefs(prefs.copy(conflictPolicy = it)); invalidate() }
+            Text(prefs.conflictPolicy.help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (tool == DesktopTool.Chd) Text("When a folder name doesn't say which system it is, Mimir assumes the one above. PS2 discs can be CDs or DVDs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tool == DesktopTool.Nsz) Text(nsz.preset().description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -197,7 +206,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 "Free space needed: about ${size(result.items.filter { it.id in selected }.maxOfOrNull { it.workspaceBytes } ?: 0)} for one job${if (tool == DesktopTool.Nsp) "; NSZ expansion is checked again before decompression" else ", including verification"}.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (result.notices.isNotEmpty()) Text(result.notices.take(4).joinToString("\n") + if (result.notices.size > 4) "\n${result.notices.size - 4} more skipped files" else "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            if (result.items.any { it.targetStamp != null }) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (prefs.conflictPolicy == ConflictPolicy.Ask && result.items.any { it.targetStamp != null }) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(overwrite, { overwrite = it; if (!it) selected = selected - result.items.filter { item -> item.targetStamp != null }.map { item -> item.id }.toSet() })
                 Text("Allow selection of existing outputs to overwrite", style = MaterialTheme.typography.bodyMedium)
             }
@@ -241,7 +250,7 @@ private fun ReviewRow(item: WorkItem, isSelected: Boolean, overwrite: Boolean, e
                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (item.tool != DesktopTool.Verify) PathLine("→ ${item.target}", item.target, muted)
                 else PathLine(item.source, item.source, muted)
-                if (item.targetStamp != null) Text("Already exists. Replacing it needs the overwrite option.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (item.targetStamp != null) Text(if (overwrite) "Already exists. It will be replaced." else "Already exists. Replacing it needs the overwrite option.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 item.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 if (item.actions.isNotEmpty()) TextButton(onClick = toggle, contentPadding = PaddingValues(0.dp)) {
                     Text(if (expanded) "Hide ${item.actions.size} changes" else "Show ${item.actions.size} changes", style = MaterialTheme.typography.bodySmall)

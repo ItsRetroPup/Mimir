@@ -17,4 +17,6 @@ data class ScanOptions(
     val nsz: NszOptions = NszOptions(),
     /** Organiser: also reorganise games that already have a playlist beside their discs. */
     val replacePlaylists: Boolean = false,
+    /** What to do when an output already exists. */
+    val conflictPolicy: ConflictPolicy = ConflictPolicy.Ask,
 )

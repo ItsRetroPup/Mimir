@@ -118,14 +118,19 @@ class LibraryScanner {
                     options.tool == DesktopTool.Nsp && ext == "xcz" -> "xci"
                     else -> options.tool.extension
                 }
-                val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
+                var target = if (options.tool == DesktopTool.Verify) path  // nothing is written
                     else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
                     else if (options.tool == DesktopTool.ChdUpgrade) path.parent.resolve("CHD v5").resolve(path.fileName)
                     else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
                 require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for ${options.tool.title}; source replacement is not enabled." }
-                if ((options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
+                val folderOutput = options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge
+                if (options.tool != DesktopTool.Verify) {
+                    val resolved = applyConflictPolicy(target, folderOutput, options.conflictPolicy, reserved)
+                    if (resolved == null) { notices += "Skipped ${path.fileName}: ${if (folderOutput) "the folder" else "the output"} $target already exists"; continue }
+                    target = resolved
+                }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
                 val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
@@ -141,6 +146,24 @@ class LibraryScanner {
         }
         return Preview(items, notices, paths.size)
     }
+    /**
+     * Decides what to do with an output that already exists, following the user's policy.
+     * Returns the path to use, or null to skip this game. Folders can't be overwritten (a folder is
+     * only ever created fresh), so for them Overwrite behaves like Skip. [reserved] holds names this
+     * scan has already planned, so two games can't both pick "Game (2)".
+     */
+    private fun applyConflictPolicy(target: Path, folder: Boolean, policy: ConflictPolicy, reserved: Set<String>): Path? {
+        val exists = Files.exists(target, LinkOption.NOFOLLOW_LINKS)
+        if (!exists) return target
+        return when {
+            policy == ConflictPolicy.KeepBoth -> target.resolveSibling(ConflictPolicy.keepBothName(target.fileName.toString(), folder) { name ->
+                val candidate = target.resolveSibling(name)
+                Files.exists(candidate, LinkOption.NOFOLLOW_LINKS) || candidate.toString().lowercase() in reserved
+            })
+            folder || policy == ConflictPolicy.Skip -> null
+            else -> target // Ask and Overwrite keep the existing output in the preview; the screen decides what is ticked
+        }
+    }
     /** One job: pack the plain files directly inside the chosen folder into `<folder name>.nsp`. */
     private fun createPreview(options: ScanOptions, root: Path): Preview {
         val files = Files.list(root).use { stream -> stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) && !it.fileName.toString().startsWith(".") }.sorted().toList() }
@@ -148,8 +171,10 @@ class LibraryScanner {
         require(files.size <= 256) { "Too many files (${files.size}) for one NSP." }
         require(files.map { it.fileName.toString().lowercase() }.toSet().size == files.size) { "Two files share a name that differs only by letter case." }
         val directory = options.output?.let { SafeFiles.checked(it) } ?: root.parent
-        val target = SafeFiles.checked(directory.resolve("${root.fileName}.nsp"))
-        require(target.parent != root) { "Choose an output folder outside the folder being packed." }
+        val wanted = SafeFiles.checked(directory.resolve("${root.fileName}.nsp"))
+        require(wanted.parent != root) { "Choose an output folder outside the folder being packed." }
+        val target = applyConflictPolicy(wanted, false, options.conflictPolicy, emptySet())
+            ?: return Preview(emptyList(), listOf("Skipped ${wanted.fileName}: the output $wanted already exists"), files.size)
         return Preview(listOf(WorkItem(tool = DesktopTool.Create, title = "${root.fileName}.nsp", source = root.toString(), target = target.toString(),
             stamps = files.associate { it.toString() to SafeFiles.stamp(it) }, tracks = files.map { it.toString() }, format = "nsp", nsz = options.nsz,
             targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null)), emptyList(), files.size)
@@ -163,8 +188,10 @@ class LibraryScanner {
         val name = if (zipped) ZippedRom.largestEntry(open = { Files.newInputStream(source) }, ensureActive = token::check).name.substringAfterLast('/') else source.fileName.toString()
         val resultName = RomPatcher.outputFileName(name, patch.fileName.toString())
         val targetName = if (zipped) resultName.substringBeforeLast('.') + ".zip" else resultName
-        val target = SafeFiles.checked((options.output ?: source.parent).resolve(targetName))
-        require(target != source && target != patch) { "The patched output must have a different path from its inputs." }
+        val wanted = SafeFiles.checked((options.output ?: source.parent).resolve(targetName))
+        require(wanted != source && wanted != patch) { "The patched output must have a different path from its inputs." }
+        val target = applyConflictPolicy(wanted, false, options.conflictPolicy, emptySet())
+            ?: return Preview(emptyList(), listOf("Skipped ${source.fileName}: the output $wanted already exists"), 1)
         return Preview(listOf(WorkItem(tool = DesktopTool.Patch, title = source.fileName.toString(), source = source.toString(), target = target.toString(),
             patch = patch.toString(), stamps = listOf(source, patch).associate { it.toString() to SafeFiles.stamp(it) },
             targetStamp = if (Files.exists(target)) SafeFiles.stamp(target) else null)), emptyList(), 1)
