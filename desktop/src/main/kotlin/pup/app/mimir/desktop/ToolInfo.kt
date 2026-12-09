@@ -11,7 +11,7 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
     DesktopTool.Archive -> ToolGuide("Shrink cartridge ROMs",
         "Puts each ROM in its own ZIP or 7z file. Great for NES, SNES, Game Boy and other cartridge systems.")
     DesktopTool.Chd -> ToolGuide("Compress disc images to CHD",
-        "Turns CUE/BIN, ISO and GDI images into one smaller CHD file per game, with nothing lost. Works for PlayStation, Saturn, Dreamcast, PS2 and more.")
+        "Turns CUE/BIN, ISO and GDI images into one smaller CHD file per game, with nothing lost. Works for PlayStation, Saturn, Dreamcast, PS2 and more. Disc images inside a ZIP or 7z are unpacked for you (the archive is not changed).")
     DesktopTool.ChdExtract -> ToolGuide("Turn CHD files back into disc images",
         "Checks each CHD, then extracts it to CUE/BIN (CDs) or ISO (DVDs) in a new folder named after the file. Nothing is overwritten and the CHD is kept. Dreamcast GD-ROM and hard-disk CHDs aren't supported yet.",
         "Leave this empty to extract next to each CHD, into a folder named after it.")
@@ -22,7 +22,7 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
         "Rewrites CHD files made by old versions of CHDMan (version 1 to 4) in the current version 5 format, which newer emulators expect. Files that are already version 5 are skipped, and the original is kept.",
         "Leave this empty to save the upgraded files into a \"CHD v5\" folder next to the originals.")
     DesktopTool.Rvz -> ToolGuide("Shrink GameCube and Wii games",
-        "Converts disc images to Dolphin's RVZ format, which is much smaller and plays the same.")
+        "Converts disc images to Dolphin's RVZ format, which is much smaller and plays the same. An ISO inside a ZIP or 7z is unpacked for you.")
     DesktopTool.RvzRestore -> ToolGuide("Turn RVZ files back into ISOs",
         "Restores GameCube and Wii RVZ files to full ISO images, for tools that don't read RVZ. The RVZ files are kept unless you choose to delete them.",
         "Leave this empty to save each ISO next to its RVZ.")
