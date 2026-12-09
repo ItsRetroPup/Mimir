@@ -126,6 +126,12 @@ class DesktopIntegrationTest {
         assertEquals(2352L * 5 + 0, entries.getValue("PS1/G.cue").sizeBytes - Files.size(root.resolve("PS1/G.cue")))   // tracks are folded into the one game
         assertEquals(LibraryState.Compressed, entries.getValue("PS1/Other.chd").state)
     }
+    @Test fun scanCanBeLimitedToTheGamesChosenInTheLibrary() {
+        val root = dir(); Files.write(root.resolve("A.rvz"), ByteArray(64)); Files.write(root.resolve("B.rvz"), ByteArray(64)); Files.write(root.resolve("C.rvz"), ByteArray(64))
+        val chosen = setOf(root.resolve("A.rvz").toString(), root.resolve("C.rvz").toString())
+        assertEquals(listOf("A.rvz", "C.rvz"), LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root, only = chosen)).items.map { it.title })
+        assertEquals(3, LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.size)
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()

@@ -51,7 +51,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
     var keyTick by remember { mutableStateOf(0) }
     fun invalidate() { preview = null; selected = emptySet(); state.estimate = null }
     DisposableEffect(Unit) { onDispose { token?.cancelled = true } }
-    LaunchedEffect(dropped) { dropped?.let { input = it.toString(); invalidate(); consumeDrop() } }
+    LaunchedEffect(dropped) { dropped?.let { input = it.toString(); state.only = null; invalidate(); consumeDrop() } }
     val guide = tool.guide()
     val needsKeys = tool in setOf(DesktopTool.Nsz, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract)
     val hasKeys = remember(keyTick) { Files.isRegularFile(storage.keys) }
@@ -60,7 +60,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (!canScan) return
         scanning = true; val stop = StopToken(); token = stop
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists, prefs.conflictPolicy, prefs.outputTemplate), stop) } }
+            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists, prefs.conflictPolicy, prefs.outputTemplate, state.only), stop) } }
                 .onSuccess {
                     preview = it
                     // Overwrite policy ticks everything and allows replacing; Ask leaves existing outputs unticked.
@@ -72,6 +72,8 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         }
     }
     val unavailable = runtime.availability(tool)
+    // Opened from the Library with games ticked: scan straight away so the preview is ready.
+    LaunchedEffect(state.autoScan) { if (state.autoScan) { state.autoScan = false; scan() } }
     val result = preview
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -82,11 +84,19 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         // The setup area scrolls, so nothing is cut off in a small window.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PathField(if (tool == DesktopTool.Patch) "ROM file" else "ROM folder", input, !scanning, { input = it; invalidate() }, onEnter = ::scan) {
-            choosePath(tool != DesktopTool.Patch)?.let { input = it; invalidate() }
+        PathField(if (tool == DesktopTool.Patch) "ROM file" else "ROM folder", input, !scanning, { input = it; state.only = null; invalidate() }, onEnter = ::scan) {
+            choosePath(tool != DesktopTool.Patch)?.let { input = it; state.only = null; invalidate() }
         }
         if (tool == DesktopTool.Patch) PathField("Patch file", patch, !scanning, { patch = it; invalidate() }, onEnter = ::scan) {
             choosePath(false, arrayOf("ips", "ups", "bps"))?.let { patch = it; invalidate() }
+        }
+        state.only?.let { only ->
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Limited to the ${only.size} ${if (only.size == 1) "game" else "games"} you chose in the Library.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    TextButton(enabled = !scanning, onClick = { state.only = null; invalidate() }) { Text("Use the whole folder") }
+                }
+            }
         }
         if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             PathField("Output folder (optional)", output, !scanning, { output = it; invalidate() }) {

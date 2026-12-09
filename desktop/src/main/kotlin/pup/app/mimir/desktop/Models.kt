@@ -21,4 +21,6 @@ data class ScanOptions(
     val conflictPolicy: ConflictPolicy = ConflictPolicy.Ask,
     /** Where converted files go, relative to the output folder (see [OutputTemplate]). Blank keeps each tool's usual place. */
     val outputTemplate: String = "",
+    /** When set, only these files (full paths) are planned. Used by the Library to run a tool on the games you ticked. */
+    val only: Set<String>? = null,
 )

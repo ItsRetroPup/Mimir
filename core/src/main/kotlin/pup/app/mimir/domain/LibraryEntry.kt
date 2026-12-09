@@ -47,6 +47,13 @@ data class LibraryFilter(
     }
 }
 
+/** Groups ticked games by the tool that suits them, for the "send to a tool" buttons. */
+object LibrarySelection {
+    /** Games with no suggested tool (already compressed, or loose track files) are left out. Order follows the tool list. */
+    fun byTool(selected: List<LibraryEntry>): Map<DesktopTool, List<LibraryEntry>> =
+        selected.filter { it.suggestedTool != null }.groupBy { it.suggestedTool!! }.toSortedMap(compareBy { it.ordinal })
+}
+
 object LibraryKinds {
     private val alreadySmall = setOf("chd", "rvz", "zcci", "nsz", "xcz", "zip", "7z")
     private val discImages = setOf("iso", "cue", "gdi")
