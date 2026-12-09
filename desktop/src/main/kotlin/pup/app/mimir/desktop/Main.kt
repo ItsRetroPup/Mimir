@@ -160,7 +160,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                             toolStates.getValue(target).apply { input = folder; this.only = only; preview = null; selected = emptySet(); autoScan = true }
                             tool = target; page = "tool"
                         }
-                        "dats" -> DatScreen(datState, storage.datDirectory, hashCache, scope, prefs.romFolder, ::notify)
+                        "dats" -> DatScreen(datState, storage.datDirectory, hashCache, scope, prefs, saveEverywhere, ::notify)
                         "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
