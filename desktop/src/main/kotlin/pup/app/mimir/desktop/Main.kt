@@ -94,7 +94,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
             if (swept > 0) notify("Removed $swept unfinished work folder(s) left by an interrupted job.")
             val journals = withContext(Dispatchers.IO) { storage.recoveryJournals() }
             if (journals.isNotEmpty()) notify("An interrupted organiser operation needs review. Recovery files: ${storage.directory}")
-            if (prefs.checkUpdates) runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", prefs.skippedVersion) } }.onSuccess { update = it }
+            if (prefs.checkUpdates) runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir", prefs.skippedVersion) } }.onSuccess { update = it }
         }
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = colors.background) { padding ->
             if (!prefs.onboarded) Box(Modifier.fillMaxSize().padding(padding)) {
