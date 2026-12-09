@@ -11,6 +11,7 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     Chd("CHDMan", "Compress disc images without losing game data.", "chd"),
     ChdExtract("CHD → disc image", "Turn a CHD back into CUE/BIN or ISO files, in a new folder.", ""),
     ChdUpgrade("Upgrade CHD", "Rewrite older CHD files (version 1 to 4) in the current version 5 format.", "chd"),
+    ChdMerge("Merge CUE/BIN", "Join a CUE sheet with one BIN per track into a single BIN and CUE, in a new folder.", ""),
     Rvz("Dolphin RVZ", "Prepare smaller GameCube and Wii images.", "rvz"),
     RvzRestore("RVZ → ISO", "Turn RVZ files back into full ISO images.", "iso"),
     Zcci("Azahar ZCCI", "Compress decrypted Nintendo 3DS cartridge images.", "zcci"),
@@ -26,7 +27,7 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     val inSwitchTools: Boolean get() = this == Nsz || this == Nsp || this == Verify || this == Extract || this == Create
 
     /** The three CHDMan jobs share one sidebar entry ("CHDMan") and show as tabs. */
-    val inChdTools: Boolean get() = this == Chd || this == ChdExtract || this == ChdUpgrade
+    val inChdTools: Boolean get() = this == Chd || this == ChdExtract || this == ChdUpgrade || this == ChdMerge
 
     /** The two Dolphin jobs share one sidebar entry and show as tabs. */
     val inRvzTools: Boolean get() = this == Rvz || this == RvzRestore
@@ -77,7 +78,7 @@ data class WorkItem(
 ) {
     val inputBytes: Long get() = stamps.filterKeys { it != patch }.values.sumOf { it.size }
     val workspaceBytes: Long get() = if (tool == DesktopTool.Organizer) 0 else
-        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract, DesktopTool.RvzRestore -> 3L; else -> 1L }) + 64L * 1024 * 1024
+        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract, DesktopTool.RvzRestore -> 3L; DesktopTool.ChdMerge -> 1L; else -> 1L }) + 64L * 1024 * 1024
     val claims: Set<String> get() = (stamps.keys + actions.flatMap { listOf(it.source, it.target) } + target)
         .filter { it.isNotBlank() }.map { Path.of(it).toAbsolutePath().normalize().toString().let { path -> if (caseSensitiveFiles) path else path.lowercase() } }.toSet()
 }

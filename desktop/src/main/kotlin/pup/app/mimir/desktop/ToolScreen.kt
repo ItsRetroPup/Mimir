@@ -156,7 +156,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
                 }
             }
         }
-        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract)) {
+        if (tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract, DesktopTool.ChdMerge)) {
             Surface(color = if (delete) MaterialTheme.colorScheme.errorContainer else Color.Transparent, shape = RoundedCornerShape(10.dp)) {
                 Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = delete, enabled = !scanning, onCheckedChange = { delete = it; invalidate() })

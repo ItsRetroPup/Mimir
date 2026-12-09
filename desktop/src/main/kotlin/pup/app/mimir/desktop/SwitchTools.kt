@@ -41,7 +41,7 @@ internal fun RvzToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) 
 /** Tabs at the top of the CHDMan page. Each tab is one of the underlying jobs. */
 @Composable
 internal fun ChdToolsTabs(selected: DesktopTool, select: (DesktopTool) -> Unit) {
-    val tabs = listOf(DesktopTool.Chd to "Compress (disc → CHD)", DesktopTool.ChdExtract to "Extract (CHD → disc)", DesktopTool.ChdUpgrade to "Upgrade old CHDs")
+    val tabs = listOf(DesktopTool.Chd to "Compress (disc → CHD)", DesktopTool.ChdExtract to "Extract (CHD → disc)", DesktopTool.ChdUpgrade to "Upgrade old CHDs", DesktopTool.ChdMerge to "Merge CUE/BIN")
     ScrollableTabRow(selectedTabIndex = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0), containerColor = Color.Transparent, edgePadding = 0.dp) {
         tabs.forEach { (tool, label) -> Tab(selected = tool == selected, onClick = { select(tool) }, text = { Text(label, maxLines = 1) }) }
     }

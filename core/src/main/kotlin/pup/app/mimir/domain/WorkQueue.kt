@@ -22,7 +22,7 @@ class WorkQueue(private val storage: JobStore, private val engine: JobExecutor) 
     private val wake = Channel<Unit>(Channel.CONFLATED)
     init { scope.launch { for (signal in wake) drain() } }
     // Tools that shrink files. Decompression, organising and patching are not "space saved".
-    private fun savesSpace(tool: DesktopTool) = tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract, DesktopTool.RvzRestore)
+    private fun savesSpace(tool: DesktopTool) = tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract, DesktopTool.ChdMerge, DesktopTool.RvzRestore)
     private fun initialStats(): UsageStats {
         if (storage.hasStats()) return storage.loadStats()
         // First run with stats: start from jobs already in history so nothing is lost.

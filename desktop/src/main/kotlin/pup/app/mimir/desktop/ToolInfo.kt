@@ -15,6 +15,9 @@ internal fun DesktopTool.guide(): ToolGuide = when (this) {
     DesktopTool.ChdExtract -> ToolGuide("Turn CHD files back into disc images",
         "Checks each CHD, then extracts it to CUE/BIN (CDs) or ISO (DVDs) in a new folder named after the file. Nothing is overwritten and the CHD is kept. Dreamcast GD-ROM and hard-disk CHDs aren't supported yet.",
         "Leave this empty to extract next to each CHD, into a folder named after it.")
+    DesktopTool.ChdMerge -> ToolGuide("Merge CUE/BIN tracks into one file",
+        "Some CUE sheets come with one BIN file per track. This joins them into a single BIN and rewrites the CUE to match, which many frontends and tools prefer. The data is checked after joining, your originals are kept, and CUE sheets that already use one file are skipped.",
+        "Leave this empty to save each merged game next to its CUE sheet, in a folder named after it.")
     DesktopTool.ChdUpgrade -> ToolGuide("Upgrade old CHD files",
         "Rewrites CHD files made by old versions of CHDMan (version 1 to 4) in the current version 5 format, which newer emulators expect. Files that are already version 5 are skipped, and the original is kept.",
         "Leave this empty to save the upgraded files into a \"CHD v5\" folder next to the originals.")

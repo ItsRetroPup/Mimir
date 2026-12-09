@@ -4,6 +4,7 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import kotlinx.serialization.json.*
 import java.io.*
+import java.util.Collections
 import java.nio.file.*
 import java.util.zip.*
 
@@ -15,6 +16,7 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         if (item.tool == DesktopTool.Organizer) { organise(item, token); return 0 }
         if (item.tool == DesktopTool.Extract) { extractSwitch(item, token, progress); return 0 }
         if (item.tool == DesktopTool.ChdExtract) { extractChd(item, token, progress); return 0 }
+        if (item.tool == DesktopTool.ChdMerge) { mergeCueBin(item, token, progress); return 0 }
         if (item.tool == DesktopTool.Verify) { verifySwitch(item, token, progress); return 0 }
         runtime.validate(item.tool, token)
         val source = store.localPath(item.source); val target = store.localPath(item.target)
@@ -87,6 +89,49 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
             require(!store.exists(target.toString())) { "The folder $target appeared while extracting. Nothing was overwritten." }
             progress(null, "Publishing extracted files")
             Files.move(unpacked, target)
+            progress(1f, "Complete")
+        } finally {
+            if (Files.exists(workspace)) Files.walk(workspace).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
+        }
+    }
+    /**
+     * Join the track files of a CUE sheet into one BIN with a matching CUE. Everything is written in a
+     * private work folder, checked, then moved into place in one step. The originals are never changed.
+     */
+    private fun mergeCueBin(item: WorkItem, token: StopToken, progress: (Float?, String) -> Unit) {
+        val source = store.localPath(item.source); val target = store.localPath(item.target)
+        require(!store.exists(target.toString())) { "The folder $target already exists. Nothing was overwritten." }
+        require(store.freeSpace(target.toString()) >= item.workspaceBytes) { "Not enough free space at ${target.parent}. Allow at least ${item.workspaceBytes} bytes." }
+        val trackPaths = item.tracks.map { store.localPath(it) }
+        // The sheet names its files its own way (quotes, folders, capitals); match them to the real files by file name.
+        fun pathFor(name: String): Path = requireNotNull(trackPaths.firstOrNull { it.fileName.toString().equals(name.replace('\\', '/').substringAfterLast('/'), true) }) { "Missing track: $name" }
+        val name = source.fileName.toString().substringBeforeLast('.')
+        val merged = CueMerger.merge(Files.readAllLines(source), "$name.bin") { Files.size(pathFor(it)) }
+        val workspace = store.createWorkspace(item.target)
+        try {
+            val folder = Files.createDirectory(workspace.resolve(target.fileName))
+            val bin = folder.resolve("$name.bin")
+            val parts = merged.files.map(::pathFor)
+            val total = parts.sumOf { Files.size(it) }
+            var done = 0L
+            progress(0f, "Joining tracks")
+            Files.newOutputStream(bin, StandardOpenOption.CREATE_NEW).use { out ->
+                parts.forEach { part -> Files.newInputStream(part).use { input ->
+                    val before = done
+                    Hashing.copy(input, out, token) { n -> progress((before + n).toFloat() / total, "Joining tracks") }
+                    done += Files.size(part)
+                } }
+            }
+            Files.writeString(folder.resolve("$name.cue"), merged.text, StandardOpenOption.CREATE_NEW)
+            progress(null, "Verifying")
+            require(Files.size(bin) == total) { "The joined BIN is the wrong size. Originals kept." }
+            // The joined file must hold exactly the same bytes as the tracks read one after another.
+            val expected = Hashing.digest(SequenceInputStream(Collections.enumeration(parts.map { Files.newInputStream(it) })), token)
+            require(expected == Hashing.digest(bin, token)) { "Joined BIN failed verification. Originals kept." }
+            token.check(); store.recheck(item.stamps)
+            require(!store.exists(target.toString())) { "The folder $target appeared while merging. Nothing was overwritten." }
+            progress(null, "Publishing merged files")
+            Files.move(folder, target)
             progress(1f, "Complete")
         } finally {
             if (Files.exists(workspace)) Files.walk(workspace).use { stream -> stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
