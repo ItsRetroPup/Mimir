@@ -60,7 +60,7 @@ $rows
                     return if (dir != root && dir.fileName.toString().startsWith(".mimir-")) java.nio.file.FileVisitResult.SKIP_SUBTREE else java.nio.file.FileVisitResult.CONTINUE
                 }
                 override fun visitFile(file: Path, attrs: BasicFileAttributes): java.nio.file.FileVisitResult {
-                    token.check(); if (attrs.isRegularFile) paths += file; return java.nio.file.FileVisitResult.CONTINUE
+                    token.check(); if (attrs.isRegularFile) paths.add(file); return java.nio.file.FileVisitResult.CONTINUE
                 }
                 override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
             })
