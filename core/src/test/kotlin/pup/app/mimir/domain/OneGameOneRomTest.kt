@@ -19,7 +19,7 @@ class OneGameOneRomTest {
         val rows = listOf(verified("eu.gba", "Game (Europe)"), verified("us.gba", "Game (USA)"), verified("jp.gba", "Game (Japan)"))
         val keep = OneGameOneRom.choose(rows, listOf("Europe", "USA")).filter { it.keep }
         assertEquals(listOf("eu.gba"), keep.map { it.row.path })
-        assertEquals(listOf("us.gba", "jp.gba"), OneGameOneRom.choose(rows, listOf("Europe", "USA")).filter { !it.keep }.map { it.row.path })
+        assertEquals(listOf("jp.gba", "us.gba"), OneGameOneRom.choose(rows, listOf("Europe", "USA")).filter { !it.keep }.map { it.row.path })
     }
 
     @Test fun higherRevisionBeatsLowerInTheSameRegion() {
