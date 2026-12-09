@@ -52,6 +52,14 @@ internal fun choosePath(directory: Boolean, extensions: Array<String>? = null): 
     }
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
 }
+/** Asks where to save a file. Returns the chosen path, or null if the person cancelled. */
+internal fun chooseSaveFile(title: String, suggestedName: String): String? {
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, title, java.awt.FileDialog.SAVE).apply { file = suggestedName }
+    return try {
+        dialog.isVisible = true
+        dialog.file?.let { File(dialog.directory, it).absolutePath }
+    } finally { dialog.dispose() }
+}
 internal fun openUrl(url: String) { runCatching { Desktop.getDesktop().browse(java.net.URI(url)) } }
 internal fun size(bytes: Long): String {
     val units = listOf("B", "KiB", "MiB", "GiB", "TiB"); var n = bytes.toDouble(); var unit = 0

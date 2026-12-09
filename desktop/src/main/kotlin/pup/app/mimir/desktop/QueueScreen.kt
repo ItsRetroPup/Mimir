@@ -52,6 +52,15 @@ internal fun QueueScreen(jobs: List<JobRecord>, queue: WorkQueue, scope: Corouti
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Queue & history", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Box {
+                var menu by remember { mutableStateOf(false) }
+                TextButton(enabled = jobs.any { it.status in setOf(JobStatus.Completed, JobStatus.Failed, JobStatus.Cancelled, JobStatus.Interrupted) }, onClick = { menu = true }) { Text("Export report") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    listOf("HTML page" to "html", "CSV spreadsheet" to "csv", "JSON data" to "json").forEach { (label, extension) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; exportReport(jobs, extension, notify) })
+                    }
+                }
+            }
             TextButton(onClick = { resetStats = true }) { Text("Reset stats") }
             TextButton(onClick = { reset = true }) { Text("Clear history") }
         }
@@ -121,3 +130,14 @@ internal fun QueueScreen(jobs: List<JobRecord>, queue: WorkQueue, scope: Corouti
         confirmButton = { TextButton(onClick = { queue.resetStats(); resetStats = false }) { Text("Reset stats") } }, dismissButton = { TextButton(onClick = { resetStats = false }) { Text("Keep stats") } })
 }
 @Composable private fun SelectionContainerCompat(text: String) { androidx.compose.foundation.text.selection.SelectionContainer { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
+
+/** Saves the finished jobs as a report. The report is built from job history only; no ROM files are read. */
+private fun exportReport(jobs: List<JobRecord>, extension: String, notify: (String) -> Unit) {
+    val report = RunReport.from(jobs)
+    val chosen = chooseSaveFile("Save run report", "mimir-report.$extension") ?: return
+    val path = Path.of(if (chosen.endsWith(".$extension", true)) chosen else "$chosen.$extension")
+    runCatching {
+        val text = when (extension) { "csv" -> report.toCsv(); "json" -> report.toJson(); else -> report.toHtml() }
+        Files.writeString(path, text)
+    }.onSuccess { notify("Saved report to $path") }.onFailure { notify("Could not save the report: ${it.message}") }
+}
