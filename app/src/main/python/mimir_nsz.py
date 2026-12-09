@@ -377,6 +377,15 @@ def compress_nsp(source_path, output_path, keys_path, callback):
     print(f"[Mimir NSZ] Completed {output.name}", flush=True)
 
 
+def _hfs0_partition_size(actual_size):
+    """The size NSZ (BlockCompressor.align0x200) records for an XCZ partition: always at least 0x200.
+
+    Rounding up instead would record 0 for the partitions left empty (update, normal, logo), so they
+    and the next partition would share an offset, and NSZ reads a size of 0 as "the rest of the file".
+    """
+    return actual_size + (0x200 - actual_size % 0x200)
+
+
 def compress_xci(source_path, output_path, keys_path, callback):
     """Write NSZ-compatible block XCZ using Android-safe compression threads."""
     from nsz.Fs import Xci, Hfs0
@@ -398,7 +407,7 @@ def compress_xci(source_path, output_path, keys_path, callback):
                 with Hfs0.Hfs0Stream(target, xci.f) as stream:
                     if partition._path == "secure":
                         _block_compress_container(partition, stream, _compression_threads(), status)
-                    aligned = (stream.actualSize + 0x1ff) & ~0x1ff
+                    aligned = _hfs0_partition_size(stream.actualSize)
                     xci.hfs0.resize(partition._path, aligned)
                     xci.hfs0.addpos += aligned
         verify_status = _OverallProgress(callback, source.stat().st_size, _COMPRESS_SHARE, 1 - _COMPRESS_SHARE)
