@@ -115,6 +115,17 @@ class DesktopIntegrationTest {
         val estimate = SavingsEstimate.from(points, items.sumOf { it.inputBytes })!!
         assertTrue(estimate.likelySavedBytes > 0)
     }
+    @Test fun libraryListsGamesOnceWithTrackSizesAndSkipsOtherFiles() {
+        val root = dir(); Files.createDirectories(root.resolve("PS1")); Files.createDirectories(root.resolve(".mimir-work")); Files.createDirectories(root.resolve("GBA"))
+        Files.writeString(root.resolve("PS1/G.cue"), "FILE \"G (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\nFILE \"G (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n")
+        Files.write(root.resolve("PS1/G (Track 1).bin"), ByteArray(2352 * 3)); Files.write(root.resolve("PS1/G (Track 2).bin"), ByteArray(2352 * 2))
+        Files.write(root.resolve("PS1/Other.chd"), ByteArray(100)); Files.write(root.resolve("PS1/cover.jpg"), ByteArray(10))
+        Files.write(root.resolve("GBA/Cart.gba"), ByteArray(50)); Files.write(root.resolve(".mimir-work/tmp.iso"), ByteArray(10))
+        val entries = LibraryIndex.scan(root, StopToken()).associateBy { it.path }
+        assertEquals(setOf("PS1/G.cue", "PS1/Other.chd", "GBA/Cart.gba"), entries.keys)
+        assertEquals(2352L * 5 + 0, entries.getValue("PS1/G.cue").sizeBytes - Files.size(root.resolve("PS1/G.cue")))   // tracks are folded into the one game
+        assertEquals(LibraryState.Compressed, entries.getValue("PS1/Other.chd").state)
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()
