@@ -93,7 +93,10 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
                 document["files"] = hashes
                 manifest.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(document)) + "\n")
                 val identity = if (System.getenv("MIMIR_MAC_SIGN") == "true") System.getenv("MIMIR_MAC_IDENTITY") ?: "-" else "-"
-                project.exec { commandLine("codesign", "--force", "--sign", identity, image.absolutePath) }
+                // Gradle 9 removed project.exec, so run codesign directly and fail the build if it fails.
+                val codesign = ProcessBuilder("codesign", "--force", "--sign", identity, image.absolutePath)
+                    .inheritIO().start().waitFor()
+                check(codesign == 0) { "codesign failed with exit code $codesign" }
             }
         }
     }
