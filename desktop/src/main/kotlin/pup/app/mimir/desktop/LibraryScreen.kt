@@ -62,6 +62,8 @@ internal class LibraryUiState {
     var scannedRoot by mutableStateOf("")
     /** Relative paths of the ticked games. */
     var ticked by mutableStateOf(setOf<String>())
+    /** False shows the game list, true shows the read-only plan. */
+    var showPlan by mutableStateOf(false)
 }
 
 @Composable
@@ -90,7 +92,11 @@ internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, default
             if (state.scanning) OutlinedButton(onClick = { state.token?.cancelled = true }) { Text("Stop") }
         }
         if (state.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (entries != null) LibraryList(entries, state, sendToTool)
+        if (entries != null && entries.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!state.showPlan, { state.showPlan = false }, label = { Text("Games") })
+            FilterChip(state.showPlan, { state.showPlan = true }, label = { Text("Plan") })
+        }
+        if (entries != null) { if (state.showPlan && entries.isNotEmpty()) LibraryPlanView(entries, state, sendToTool) else LibraryList(entries, state, sendToTool) }
     }
 }
 
@@ -151,5 +157,53 @@ private fun ColumnScope.LibraryList(entries: List<LibraryEntry>, state: LibraryU
             }
             if (shown.isEmpty()) item { Text("No games match these filters.", Modifier.padding(24.dp)) }
         }
+    }
+}
+
+/** The read-only plan: what is where, what could be tidied, and what could be converted. Nothing here changes any file. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.LibraryPlanView(entries: List<LibraryEntry>, state: LibraryUiState, sendToTool: (DesktopTool, String, Set<String>) -> Unit) {
+    val plan = remember(entries) { LibraryPlan.build(entries) }
+    fun fullPaths(games: List<LibraryEntry>) = games.map { Path.of(state.scannedRoot).resolve(it.path).normalize().toString() }.toSet()
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text("This is only a plan. Mimir does not move or change anything here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            PlanCard("Convert to save space") {
+                if (plan.opportunities.isEmpty()) Text("Nothing to convert: every game is already compressed or has no tool that fits.")
+                plan.opportunities.forEach { op ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${op.games.size} games (${size(op.bytes)}) could go through ${op.tool.title}", Modifier.weight(1f))
+                        Button(onClick = { sendToTool(op.tool, state.scannedRoot, fullPaths(op.games)) }) { Text("Open in ${op.tool.title}") }
+                    }
+                }
+                if (plan.opportunities.isNotEmpty()) Text("How much you would save depends on the games. Use Estimate savings in the tool for a real figure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            PlanCard("Tidy into console folders") {
+                if (plan.suggestions.isEmpty() && plan.unsorted.isEmpty()) Text("Every game is already inside a folder.")
+                plan.suggestions.forEach { s -> Text("${s.games.size} loose games would go in \"${s.folder}\": ${s.games.take(3).joinToString { it.name }}${if (s.games.size > 3) ", …" else ""}", style = MaterialTheme.typography.bodyMedium) }
+                if (plan.unsorted.isNotEmpty()) Text("${plan.unsorted.size} loose disc images can't be sorted by file type alone (an ISO could be any console). Matching them with a DAT can tell.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            PlanCard("By console") {
+                plan.systems.forEach { s ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(s.system, Modifier.weight(2f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${s.games} games", Modifier.weight(1f)); Text(size(s.bytes), Modifier.weight(1f))
+                        Text(if (s.convertibleGames > 0) "${s.convertibleGames} convertible (${size(s.convertibleBytes)})" else "all compact", Modifier.weight(2f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); content() }
     }
 }
