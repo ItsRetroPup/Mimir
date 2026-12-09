@@ -88,6 +88,16 @@ class DesktopIntegrationTest {
         assertTrue(rvz.notices.any { it.contains("Twins.zip") })   // two images: refused, not guessed
         assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.Chd, root)).items.any { it.title == "Game.zip" })
     }
+    @Test fun outputPatternsPlaceFilesInsideTheOutputFolderOnly() {
+        val root = dir(); val out = dir(); Files.createDirectories(root.resolve("GC/Sub"))
+        Files.write(root.resolve("GC/Sub/Game.rvz"), ByteArray(64))
+        fun target(pattern: String, output: Path? = null) = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root, output, outputTemplate = pattern)).items.single().target
+        assertEquals(root.resolve("GC/Sub/Game.iso").toString(), target(""))                                // blank: unchanged behaviour
+        assertEquals(out.resolve("GC/Sub/Game.iso").toString(), target(OutputTemplate.DEFAULT, out))      // the default pattern mirrors folders
+        assertEquals(out.resolve("iso/Game.iso").toString(), target("{ext}/{name}.{ext}", out))
+        assertEquals(root.resolve("Sub/Game/Game.iso").toString(), target("{folder}/{name}/{name}.{ext}"))   // no output folder: relative to the scanned folder
+        assertThrows(IllegalArgumentException::class.java) { target("../{name}.{ext}", out) }
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()

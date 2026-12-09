@@ -19,4 +19,6 @@ data class ScanOptions(
     val replacePlaylists: Boolean = false,
     /** What to do when an output already exists. */
     val conflictPolicy: ConflictPolicy = ConflictPolicy.Ask,
+    /** Where converted files go, relative to the output folder (see [OutputTemplate]). Blank keeps each tool's usual place. */
+    val outputTemplate: String = "",
 )
