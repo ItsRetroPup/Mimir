@@ -17,22 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # shared/ is the private Mimir-Desktop repo. CORE_DEPLOY_KEY is a read-only deploy key on it.
-      - name: Fetch shared/core submodule
-        env:
-          CORE_DEPLOY_KEY: ${{ secrets.CORE_DEPLOY_KEY }}
-        run: |
-          if [ -z "$CORE_DEPLOY_KEY" ]; then
-            echo "::error::Add the CORE_DEPLOY_KEY secret (read-only deploy key for ItsRetroPup/Mimir-Desktop)."
-            exit 1
-          fi
-          key="$RUNNER_TEMP/core_deploy_key"
-          printf '%s\n' "$CORE_DEPLOY_KEY" > "$key"
-          chmod 600 "$key"
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          git -c url."git@github.com:".insteadOf="https://github.com/" submodule update --init --recursive
-          rm -f "$key"
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

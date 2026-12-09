@@ -1,0 +1,11 @@
+diff --git a/src/citra_compression_cli/CMakeLists.txt b/src/citra_compression_cli/CMakeLists.txt
+--- a/src/citra_compression_cli/CMakeLists.txt
++++ b/src/citra_compression_cli/CMakeLists.txt
+@@ -5,3 +5,7 @@ target_link_libraries(azahar-compress PRIVATE citra_cli citra_common fmt)
+ if (ANDROID)
+     target_link_libraries(azahar-compress PRIVATE log)
+ endif()
++if (APPLE)
++    target_link_libraries(azahar-compress PRIVATE
++        "-framework CoreFoundation" "-framework Foundation" objc)
++endif()

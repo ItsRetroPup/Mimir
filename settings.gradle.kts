@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "Mimir"
 include(":app")
 
-// Shared domain code (planners, scanner, patchers) lives in the Mimir-Desktop repo, pulled in as a git submodule.
+// Shared domain code (planners, scanner, patchers, work queue) used by both apps.
 include(":core")
-project(":core").projectDir = file("shared/core")
+// The desktop app (Compose Desktop for macOS, Windows and Linux).
+include(":desktop")

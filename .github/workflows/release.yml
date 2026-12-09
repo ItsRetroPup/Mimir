@@ -1,0 +1,119 @@
+name: Release builds
+# Start a release by pushing a tag:
+#   v1.5.0          builds the Android APK        (keeps the tag style the Android updater already reads)
+#   desktop-v0.2.0  builds macOS, Windows and Linux installers
+# Either one creates a DRAFT GitHub release, so nothing is public until you press Publish.
+on:
+  push:
+    tags: ['v*', 'desktop-v*']
+permissions:
+  contents: write
+jobs:
+  android:
+    if: startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore the release keystore (only if the secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          else
+            echo "No keystore secrets: the APK will be unsigned and cannot be installed as an update."
+          fi
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+      - name: Name the APK like earlier releases (Mimir.vX.Y.Z.apk)
+        run: |
+          mkdir -p out
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$apk" "out/Mimir.${GITHUB_REF_NAME}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: out/*.apk
+  # Reuses the converter-runtime builds (chdman, dolphin-tool, azahar, Python) for each OS.
+  runtimes:
+    if: startsWith(github.ref_name, 'desktop-v')
+    uses: ./.github/workflows/backends.yml
+  desktop:
+    needs: runtimes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x64 }
+          - { os: macos-15, platform: macos-arm64 }
+          - { os: macos-15-intel, platform: macos-x64 }
+          - { os: windows-2022, platform: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-${{ matrix.platform }}
+          path: dl/runtime
+      - uses: actions/download-artifact@v4
+        with:
+          name: corresponding-source-${{ matrix.platform }}
+          path: build/corresponding-source
+      - name: Unpack the runtime (tar keeps executable permissions)
+        shell: bash
+        run: |
+          mkdir -p runtime/bundles
+          tar -xzf dl/runtime/runtime-${{ matrix.platform }}.tar.gz -C runtime/bundles
+      - name: Linux packaging prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+      # --preview = unsigned. Signing and notarisation need secrets that are not set up yet.
+      - run: python scripts/package-release.py --preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: build/release/*
+  publish:
+    needs: [android, desktop]
+    # Run if at least one side ran and none failed (the other side is "skipped").
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-22.04
+    steps:
+      # Patterns keep the big runtime tarballs (runtime-*, corresponding-source-*) out of the release;
+      # the source archives we must publish are already copied into each desktop-* artifact.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-*
+          path: files
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: files
+          merge-multiple: true
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--draft --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+                --notes "Draft created by the release workflow. Edit the notes, then publish.")
+          # Desktop releases must not become "Latest": the Android updater reads releases/latest.
+          case "$GITHUB_REF_NAME" in desktop-v*) args+=(--latest=false);; esac
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" files/*
