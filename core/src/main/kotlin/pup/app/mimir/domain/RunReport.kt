@@ -34,19 +34,15 @@ data class RunReport(val generatedAt: String, val summary: ReportSummary, val jo
 
     /** Spreadsheet-friendly. Cells that start with = + - or @ get a leading apostrophe so Excel won't run them as formulas. */
     fun toCsv(): String {
-        fun cell(value: String): String {
-            val safe = if (value.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
-            return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
-        }
         val header = listOf("title", "tool", "status", "source", "output", "inputBytes", "outputBytes", "savedBytes", "finishedAt", "message")
         return (listOf(header.joinToString(",")) + jobs.map { r ->
-            listOf(r.title, r.tool, r.status, r.source, r.output, r.inputBytes.toString(), r.outputBytes.toString(), r.savedBytes.toString(), r.finishedAt, r.message).joinToString(",") { cell(it) }
+            listOf(r.title, r.tool, r.status, r.source, r.output, r.inputBytes.toString(), r.outputBytes.toString(), r.savedBytes.toString(), r.finishedAt, r.message).joinToString(",") { ReportText.csvCell(it) }
         }).joinToString("\r\n", postfix = "\r\n")
     }
 
     /** A single self-contained page, with every value escaped so file names can't inject markup. */
     fun toHtml(): String {
-        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+        val esc = ReportText::html
         val rows = jobs.joinToString("\n") { r ->
             "<tr><td>${esc(r.title)}</td><td>${esc(r.tool)}</td><td>${esc(r.status)}</td><td class=\"n\">${formatBytes(r.inputBytes)}</td><td class=\"n\">${formatBytes(r.outputBytes)}</td><td class=\"n\">${formatBytes(r.savedBytes)}</td><td>${esc(r.finishedAt)}</td><td>${esc(r.message)}</td></tr>"
         }
