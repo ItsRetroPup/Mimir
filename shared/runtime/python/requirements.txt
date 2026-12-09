@@ -1,0 +1,9 @@
+nsz==5.0.0
+zstandard==0.23.0
+pycryptodome==3.21.0
+enlighten==1.14.1
+blessed==1.53.0
+prefixed==0.9.0
+wcwidth==0.9.5
+jinxed==2.1.1
+ansicon==1.89.0; platform_system == "Windows"

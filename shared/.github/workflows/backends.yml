@@ -1,0 +1,74 @@
+name: Build converter runtimes
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+          - os: macos-15
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-x64
+          - os: windows-2022
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build libsdl2-dev libudev-dev libevdev-dev libasound2-dev libpulse-dev libvulkan-dev libgl1-mesa-dev libxi-dev libxrandr-dev libxext-dev libx11-dev libcurl4-openssl-dev libssl-dev libusb-1.0-0-dev patchelf
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja sdl2 pkg-config dylibbundler
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          update: true
+          install: make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
+      - name: Build native converters (Unix)
+        if: runner.os != 'Windows'
+        run: python scripts/build-native.py
+      - name: Build native converters (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: python scripts/build-native.py
+      - name: Collect non-system shared libraries
+        run: python scripts/collect-libraries.py build/native
+      - name: Assemble Python and runtime manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/bundle-runtime.py
+      - name: Validate executable availability
+        run: python scripts/check-runtime.py --smoke
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test bundled converter round trips
+        shell: bash
+        env:
+          MIMIR_TEST_RUNTIME: ${{ github.workspace }}/runtime/bundles/${{ matrix.platform }}
+          MIMIR_TEST_CHDMAN: ${{ github.workspace }}/runtime/bundles/${{ matrix.platform }}/bin/chdman${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: ./gradlew test --stacktrace
+      - name: Archive runtime without losing executable permissions
+        shell: bash
+        run: tar -czf runtime-${{ matrix.platform }}.tar.gz -C runtime/bundles ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.platform }}
+          path: runtime-${{ matrix.platform }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corresponding-source-${{ matrix.platform }}
+          path: build/corresponding-source/*.tar.gz
