@@ -38,7 +38,7 @@ internal fun SettingsScreen(storage: AppStorage, runtime: RuntimeBundle, prefs: 
         SettingsCard("Appearance and updates") {
             Choice("Appearance", prefs.theme, listOf("system", "light", "dark"), { it.replaceFirstChar(Char::uppercase) }, true) { save(prefs.copy(theme = it)) }
             Row(verticalAlignment = Alignment.CenterVertically) { Switch(prefs.checkUpdates, { save(prefs.copy(checkUpdates = it)) }); Spacer(Modifier.width(12.dp)); Text("Check GitHub for updates at launch") }
-            OutlinedButton(onClick = { scope.launch { runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir-Desktop", "") } }.onSuccess { update -> if (update != null) openUrl(update.url) else notify("No newer release is available") }.onFailure { notify(it.message.orEmpty()) } } }) { Text("Check for updates") }
+            OutlinedButton(onClick = { scope.launch { runCatching { withContext(Dispatchers.IO) { Updates.check(System.getenv("MIMIR_RELEASE_REPOSITORY") ?: "ItsRetroPup/Mimir", "") } }.onSuccess { update -> if (update != null) openUrl(update.url) else notify("No newer release is available") }.onFailure { notify(it.message.orEmpty()) } } }) { Text("Check for updates") }
         }
         SettingsCard("Library and keys") {
             RomFolderField(prefs.romFolder) { save(prefs.copy(romFolder = it)) }

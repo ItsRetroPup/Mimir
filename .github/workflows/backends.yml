@@ -1,6 +1,8 @@
 name: Build converter runtimes
 on:
   workflow_dispatch:
+  # Lets release.yml reuse these builds instead of copying the steps.
+  workflow_call:
 permissions:
   contents: read
 jobs:

@@ -55,7 +55,7 @@ def main():
             raise SystemExit('Missing corresponding-source archives: ' + ', '.join(missing))
     run(['python' if system == 'Windows' else 'python3', 'scripts/check-runtime.py'])
     gradle = ROOT / ('gradlew.bat' if system == 'Windows' else 'gradlew')
-    run([gradle, 'test', ':desktop:createDistributable'])
+    run([gradle, ':core:test', ':desktop:test', ':desktop:createDistributable'])
     output = ROOT / 'build/release'; output.mkdir(parents=True, exist_ok=True)
     app_base = ROOT / 'desktop/build/compose/binaries/main/app'
     tool_name = 'chdman.exe' if system == 'Windows' else 'chdman'
@@ -106,7 +106,7 @@ def main():
             tar.add(app_base / 'Mimir', arcname='Mimir')
     for source in source_dir.glob('*.tar.gz'):
         shutil.copy2(source, output / source.name)
-    shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', output)
+    shutil.copy2(ROOT / 'desktop/THIRD_PARTY_NOTICES.md', output)
     hashes = []
     for artifact in sorted(output.iterdir()):
         if artifact.is_file() and artifact.name != 'SHA256SUMS':

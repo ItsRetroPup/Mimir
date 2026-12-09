@@ -63,7 +63,7 @@ App version 0.1.0 maps to macOS package version 1.1.0 because the pinned Compose
 
 The macOS script signs nested Mach-O files, regenerates runtime hashes after signing, seals the app, creates a DMG, submits it for notarization, and staples the accepted ticket. Do not additionally enable Gradle signing when using this script; it manages the signing order itself. Windows signs and verifies the MSI. Linux emits a DEB and an application tar archive for Steam Deck and other distributions.
 
-Artifacts, checksums, notices, and source archives go to `build/release`. Run the installed-app scenarios in VALIDATION.md before publication. Set `MIMIR_RELEASE_REPOSITORY` at runtime if the eventual release repository differs from `ItsRetroPup/Mimir-Desktop`; an absent repository returns no available update.
+Artifacts, checksums, notices, and source archives go to `build/release`. Run the installed-app scenarios in VALIDATION.md before publication. Set `MIMIR_RELEASE_REPOSITORY` at runtime if the eventual release repository differs from `ItsRetroPup/Mimir`; an absent repository returns no available update.
 
 Native AWT file dialogs are used for files and macOS folders. Windows/Linux folder selection uses Swing with the system look and feel because AWT has no directory-only dialog there.
 
