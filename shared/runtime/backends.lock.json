@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "chdman": {"repository": "https://github.com/mamedev/mame.git", "revision": "ecf0add29f06ba131994dca5b88c3a0edf6c2ad8", "license": "GPL-2.0-or-later"},
+  "dolphin": {"repository": "https://github.com/dolphin-emu/dolphin.git", "revision": "73de7b8d3e59d4bef685f582d305b65bdb85a707", "license": "GPL-2.0-or-later"},
+  "azahar": {"repository": "https://github.com/azahar-emu/azahar.git", "revision": "e11f3da49346a45c400001ea424de298649618c8", "license": "GPL-2.0-or-later"},
+  "python": {"repository": "astral-sh/python-build-standalone", "release": "20261026", "version": "3.13.18"}
+}
