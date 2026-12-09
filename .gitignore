@@ -9,3 +9,13 @@ local.properties
 keystore.properties
 DESIGN/
 .DS_Store
+.kotlin/
+**/build/
+*.iml
+runtime/bundles/**
+!runtime/bundles/.gitkeep
+runtime/sources/
+__pycache__/
+*.pyc
+
+.gradle-user/
