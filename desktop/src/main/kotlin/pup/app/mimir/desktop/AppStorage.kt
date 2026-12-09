@@ -37,6 +37,8 @@ class AppStorage(val directory: Path = defaultDirectory()) : JobStore, EngineHos
         private set
     override val keys: Path get() = directory.resolve("keys/prod.keys")
     override val journalDirectory: Path get() = directory
+    /** Hashes remembered between scans. Safe to delete at any time. */
+    val hashCachePath: Path get() = directory.resolve("hash-cache.json")
     override fun cpuLimit(): CpuLimit = CpuLimit.from(loadPreferences())
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     init { SafeFiles.privateDirectory(SafeFiles.checked(directory)) }

@@ -79,6 +79,8 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         var tool by remember { mutableStateOf(DesktopTool.Organizer) }
         val toolStates = remember { DesktopTool.entries.associateWith { ToolState() } }
         var page by remember { mutableStateOf("tool") }
+        val hashState = remember { HashState() }
+        val hashCache = remember { HashCache(storage.hashCachePath) }
         // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
         LaunchedEffect(prefs.romFolder) {
             if (prefs.romFolder.isNotBlank()) toolStates.forEach { (t, state) -> if (t != DesktopTool.Patch && state.input.isBlank()) state.input = prefs.romFolder }
@@ -130,6 +132,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     }
                     HorizontalDivider()
+                    NavigationDrawerItem(label = { Text("Hash report") }, selected = page == "hashes", onClick = { page = "hashes" }, icon = { Icon(Icons.Outlined.Tag, null) })
                     NavigationDrawerItem(label = { Text("Queue & history") }, selected = page == "queue", onClick = { page = "queue" }, icon = { Icon(Icons.Outlined.PlaylistPlay, null) },
                         badge = { Text(jobs.count { it.status in setOf(JobStatus.Queued, JobStatus.Running) }.toString()) })
                     NavigationDrawerItem(label = { Text("Settings & licenses") }, selected = page == "settings", onClick = { page = "settings" }, icon = { Icon(Icons.Outlined.Settings, null) })
@@ -148,6 +151,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
+                        "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
                           if (tool.inSwitchTools) SwitchToolsTabs(tool) { tool = it }
