@@ -72,6 +72,7 @@ class LibraryScanner {
             }
             return Preview(items, notices + plan.conflicts, paths.size)
         }
+        options.outputTemplate.let { template -> OutputTemplate.problem(template)?.let { throw IllegalArgumentException("Output path pattern: $it") } }
         val items = mutableListOf<WorkItem>(); val reserved = mutableSetOf<String>()
         val aliases = options.tool.converter?.folderAliases.orEmpty()
         for (path in paths.sortedBy { it.toString().lowercase() }) {
@@ -129,7 +130,9 @@ class LibraryScanner {
                     options.tool == DesktopTool.Nsp && ext == "xcz" -> "xci"
                     else -> options.tool.extension
                 }
-                var target = if (options.tool == DesktopTool.Verify) path  // nothing is written
+                val usesTemplate = options.outputTemplate.isNotBlank() && options.tool.usesOutputTemplate
+                var target = if (usesTemplate) templateTarget(options, root, path, relative, extension)
+                    else if (options.tool == DesktopTool.Verify) path  // nothing is written
                     else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
@@ -157,6 +160,13 @@ class LibraryScanner {
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
         return Preview(items, notices, paths.size)
+    }
+    /** Where a converted file goes when the person has set an output-path pattern. It can never leave the output (or scanned) folder. */
+    private fun templateTarget(options: ScanOptions, root: Path, source: Path, relative: Path, extension: String): Path {
+        val base = options.output?.let { SafeFiles.checked(it) } ?: root
+        val folders = (0 until relative.nameCount - 1).map { relative.getName(it).toString() }
+        val rendered = OutputTemplate.render(options.outputTemplate, source.fileName.toString().substringBeforeLast('.'), extension, source.parent?.fileName?.toString().orEmpty(), folders)
+        return SafeFiles.inside(base, rendered)
     }
     /**
      * Decides what to do with an output that already exists, following the user's policy.

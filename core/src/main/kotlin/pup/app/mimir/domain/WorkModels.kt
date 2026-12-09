@@ -38,6 +38,9 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     /** Tools whose job is to make files smaller, so "input minus output" counts as space saved. */
     val savesSpace: Boolean get() = this !in setOf(Organizer, Patch, Nsp, Verify, Extract, Create, ChdExtract, ChdMerge, RvzRestore)
 
+    /** Tools that write one converted file per game, so an output-path pattern makes sense for them. */
+    val usesOutputTemplate: Boolean get() = this in setOf(Archive, Chd, ChdUpgrade, Rvz, RvzRestore, Zcci, Nsz, Nsp, Xiso)
+
     val converter: ConverterTool? get() = when (this) {
         Chd -> ConverterTool.Chd; Rvz -> ConverterTool.DolphinRvz; Zcci -> ConverterTool.AzaharZcci
         Nsz -> ConverterTool.NspNsz; Nsp -> ConverterTool.NszNsp; Xiso -> ConverterTool.XboxXiso

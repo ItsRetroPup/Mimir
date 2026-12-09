@@ -60,7 +60,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
         if (!canScan) return
         scanning = true; val stop = StopToken(); token = stop
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists, prefs.conflictPolicy), stop) } }
+            runCatching { withContext(Dispatchers.IO) { LibraryScanner().scan(ScanOptions(tool, Path.of(input), output.takeIf { it.isNotBlank() }?.let { Path.of(it) }, format, preset, system, disc, delete, patch.takeIf { it.isNotBlank() }?.let { Path.of(it) }, nsz, replacePlaylists, prefs.conflictPolicy, prefs.outputTemplate), stop) } }
                 .onSuccess {
                     preview = it
                     // Overwrite policy ticks everything and allows replacing; Ask leaves existing outputs unticked.
@@ -94,6 +94,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             }
             Text(guide.outputHelp, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (tool.usesOutputTemplate) OutputTemplateField(prefs.outputTemplate, !scanning) { savePrefs(prefs.copy(outputTemplate = it)); invalidate() }
         if (needsKeys && !hasKeys) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Switch keys needed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -293,5 +294,19 @@ internal fun <T> Choice(label: String, value: T, values: List<T>, title: (T) -> 
             Text("$label: ${title(value)}"); Icon(Icons.Outlined.ArrowDropDown, null)
         }
         DropdownMenu(expanded, { expanded = false }) { values.forEach { item -> DropdownMenuItem(text = { Text(title(item)) }, onClick = { change(item); expanded = false }) } }
+    }
+}
+
+/** The output-path pattern box, with ready-made examples to pick from. Blank means each tool's usual place. */
+@Composable
+internal fun OutputTemplateField(value: String, enabled: Boolean, change: (String) -> Unit) {
+    val problem = OutputTemplate.problem(value)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(value, change, enabled = enabled, singleLine = true, isError = problem != null, label = { Text("Output path pattern (optional)", maxLines = 1) }, modifier = Modifier.weight(1f))
+            Choice("Examples", null as String?, listOf<String?>(null) + OutputTemplate.examples.map { it.second }, { p -> if (p == null) "Pick an example" else OutputTemplate.examples.first { it.second == p }.first }, enabled) { it?.let(change) }
+        }
+        Text(problem ?: "Say where each file goes, using {name}, {ext}, {folder} and {relative} (the original's subfolders). Blank keeps the usual place. Patterns stay inside the output folder.",
+            style = MaterialTheme.typography.bodySmall, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
