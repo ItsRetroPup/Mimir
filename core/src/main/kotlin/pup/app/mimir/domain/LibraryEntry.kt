@@ -51,7 +51,7 @@ data class LibraryFilter(
 object LibrarySelection {
     /** Games with no suggested tool (already compressed, or loose track files) are left out. Order follows the tool list. */
     fun byTool(selected: List<LibraryEntry>): Map<DesktopTool, List<LibraryEntry>> =
-        selected.filter { it.suggestedTool != null }.groupBy { it.suggestedTool!! }.toSortedMap(compareBy { it.ordinal })
+        selected.filter { it.suggestedTool != null }.groupBy { it.suggestedTool!! }.toSortedMap(compareBy<DesktopTool> { it.ordinal })
 }
 
 object LibraryKinds {
