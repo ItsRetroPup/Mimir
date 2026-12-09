@@ -35,6 +35,9 @@ enum class DesktopTool(val title: String, val hint: String, val extension: Strin
     /** The sidebar entry this tool lives under: itself, or the first tool of its tab group. */
     val navEntry: DesktopTool get() = when { inSwitchTools -> Nsz; inChdTools -> Chd; inRvzTools -> Rvz; else -> this }
 
+    /** Tools whose job is to make files smaller, so "input minus output" counts as space saved. */
+    val savesSpace: Boolean get() = this !in setOf(Organizer, Patch, Nsp, Verify, Extract, Create, ChdExtract, ChdMerge, RvzRestore)
+
     val converter: ConverterTool? get() = when (this) {
         Chd -> ConverterTool.Chd; Rvz -> ConverterTool.DolphinRvz; Zcci -> ConverterTool.AzaharZcci
         Nsz -> ConverterTool.NspNsz; Nsp -> ConverterTool.NszNsp; Xiso -> ConverterTool.XboxXiso

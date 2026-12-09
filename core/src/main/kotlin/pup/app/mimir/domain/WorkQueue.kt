@@ -22,15 +22,14 @@ class WorkQueue(private val storage: JobStore, private val engine: JobExecutor) 
     private val wake = Channel<Unit>(Channel.CONFLATED)
     init { scope.launch { for (signal in wake) drain() } }
     // Tools that shrink files. Decompression, organising and patching are not "space saved".
-    private fun savesSpace(tool: DesktopTool) = tool !in setOf(DesktopTool.Organizer, DesktopTool.Patch, DesktopTool.Nsp, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.Create, DesktopTool.ChdExtract, DesktopTool.ChdMerge, DesktopTool.RvzRestore)
     private fun initialStats(): UsageStats {
         if (storage.hasStats()) return storage.loadStats()
         // First run with stats: start from jobs already in history so nothing is lost.
-        return _jobs.value.filter { it.status == JobStatus.Completed && savesSpace(it.item.tool) }
+        return _jobs.value.filter { it.status == JobStatus.Completed && it.item.tool.savesSpace }
             .fold(UsageStats(System.currentTimeMillis())) { acc, job -> acc.record(job.item.tool.name, 1, job.item.inputBytes - job.outputBytes) }
     }
     private fun recordStats(item: WorkItem, outputBytes: Long) {
-        if (!savesSpace(item.tool)) return
+        if (!item.tool.savesSpace) return
         synchronized(_stats) {
             val updated = _stats.value.record(item.tool.name, 1, item.inputBytes - outputBytes)
             // Stats are a convenience: a failed save must never turn a finished job into a failure.
