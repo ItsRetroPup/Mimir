@@ -49,7 +49,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
     var moreOptions by remember { mutableStateOf(false) }
     var expandedIds by remember { mutableStateOf(setOf<String>()) }
     var keyTick by remember { mutableStateOf(0) }
-    fun invalidate() { preview = null; selected = emptySet() }
+    fun invalidate() { preview = null; selected = emptySet(); state.estimate = null }
     DisposableEffect(Unit) { onDispose { token?.cancelled = true } }
     LaunchedEffect(dropped) { dropped?.let { input = it.toString(); invalidate(); consumeDrop() } }
     val guide = tool.guide()
@@ -206,6 +206,28 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             if (tool != DesktopTool.Organizer && tool != DesktopTool.Verify && result.items.isNotEmpty()) Text(
                 "Free space needed: about ${size(result.items.filter { it.id in selected }.maxOfOrNull { it.workspaceBytes } ?: 0)} for one job${if (tool == DesktopTool.Nsp) "; NSZ expansion is checked again before decompression" else ", including verification"}.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tool.savesSpace && tool != DesktopTool.Organizer && tool != DesktopTool.Verify && selected.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(enabled = !state.estimating && unavailable == null, onClick = {
+                    val chosen = result.items.filter { it.id in selected }
+                    val samples = SavingsSampler.pick(chosen)
+                    if (samples.isEmpty()) state.estimate = "No game here is small enough to use as a sample (the limit is ${size(SavingsSampler.MAX_SAMPLE_BYTES)})."
+                    else {
+                        state.estimating = true; state.estimate = null
+                        val stop = StopToken(); state.estimateToken = stop
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { SavingsSampler.run(samples, ExecutionEngine(runtime, storage), storage.directory.resolve("estimate-tmp"), stop) } }
+                                .onSuccess { (points, problems) ->
+                                    state.estimate = SavingsEstimate.from(points, chosen.sumOf { it.inputBytes })?.describe()
+                                        ?: "Could not estimate: ${problems.firstOrNull() ?: "no sample finished"}"
+                                }
+                                .onFailure { state.estimate = if (it is WorkStopped) "Estimate stopped." else "Could not estimate: ${it.message}" }
+                            state.estimating = false
+                        }
+                    }
+                }) { Text(if (state.estimating) "Estimating…" else "Estimate savings") }
+                if (state.estimating) OutlinedButton(onClick = { state.estimateToken?.cancelled = true }) { Text("Stop") }
+                Text(state.estimate ?: "Converts up to 3 sample games into a scratch folder to guess the total. Nothing is kept.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            }
             if (result.notices.isNotEmpty()) Text(result.notices.take(4).joinToString("\n") + if (result.notices.size > 4) "\n${result.notices.size - 4} more skipped files" else "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             if (prefs.conflictPolicy == ConflictPolicy.Ask && result.items.any { it.targetStamp != null }) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(overwrite, { overwrite = it; if (!it) selected = selected - result.items.filter { item -> item.targetStamp != null }.map { item -> item.id }.toSet() })

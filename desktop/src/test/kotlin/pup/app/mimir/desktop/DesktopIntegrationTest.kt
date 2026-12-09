@@ -98,6 +98,23 @@ class DesktopIntegrationTest {
         assertEquals(root.resolve("Sub/Game/Game.iso").toString(), target("{folder}/{name}/{name}.{ext}"))   // no output folder: relative to the scanned folder
         assertThrows(IllegalArgumentException::class.java) { target("../{name}.{ext}", out) }
     }
+    @Test fun sampleConversionsLeaveNoTraceAndMeasureTheRealRatio() {
+        val root = dir()
+        // Three real ROMs that compress well; the built-in zip tool needs no outside program.
+        listOf("A.gba", "B.gba", "C.gba", "D.gba").forEachIndexed { i, name -> Files.write(root.resolve(name), ByteArray(40_000 + i * 10_000) { 0 }) }
+        val storage = AppStorage(root.resolve("state"))
+        val items = LibraryScanner().scan(ScanOptions(DesktopTool.Archive, root)).items
+        assertEquals(4, items.size)
+        val samples = SavingsSampler.pick(items, 3)
+        assertEquals(3, samples.size); assertTrue(samples.map { it.inputBytes }.toSet().size == 3)
+        val (points, problems) = SavingsSampler.run(samples, ExecutionEngine(RuntimeBundle(root.resolve("runtime")), storage), storage.directory.resolve("estimate-tmp"), StopToken())
+        assertTrue(problems.toString(), problems.isEmpty()); assertEquals(3, points.size)
+        assertTrue(points.all { it.outputBytes in 1 until it.inputBytes })          // zeros compress hugely
+        assertTrue(Files.list(root).use { s -> s.noneMatch { it.fileName.toString().endsWith(".zip") } })   // nothing written beside the originals
+        assertTrue(Files.list(storage.directory.resolve("estimate-tmp")).use { it.count() } == 0L)           // scratch folders are removed
+        val estimate = SavingsEstimate.from(points, items.sumOf { it.inputBytes })!!
+        assertTrue(estimate.likelySavedBytes > 0)
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()
