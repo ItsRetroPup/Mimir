@@ -76,7 +76,18 @@ class LibraryScanner {
         val aliases = options.tool.converter?.folderAliases.orEmpty()
         for (path in paths.sortedBy { it.toString().lowercase() }) {
             token.check()
-            val ext = path.fileName.toString().substringAfterLast('.', "").lowercase()
+            var ext = path.fileName.toString().substringAfterLast('.', "").lowercase()
+            // Disc images inside a .zip or .7z: look inside, and treat the image we find as the input.
+            var archiveEntry: String? = null; var unpackedBytes = 0L
+            if (options.tool in setOf(DesktopTool.Chd, DesktopTool.Rvz) && ArchiveInputs.isArchive(path.fileName.toString())) {
+                val wanted = if (options.tool == DesktopTool.Chd) ChdSystem.entries.flatMap { it.supportedExtensions }.toSet() else options.tool.converter!!.sourceExtensions
+                try {
+                    val entries = ArchiveInputs.list(path)
+                    val found = ArchiveInputs.primary(entries, wanted) ?: continue // an archive of something else: not ours, stay quiet
+                    if (entries.any { it.size < 0 }) { notices += "Skipped ${path.fileName}: the archive does not record file sizes"; continue }
+                    archiveEntry = found.name; ext = found.name.substringAfterLast('.', "").lowercase(); unpackedBytes = entries.sumOf { it.size }
+                } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}"; continue }
+            }
             val relative = root.relativize(path)
             val parentNames = listOf(root.fileName.toString()) + (0 until relative.nameCount - 1).map { relative.getName(it).toString() }
             val direct = path.parent == root
@@ -132,7 +143,7 @@ class LibraryScanner {
                     target = resolved
                 }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
-                val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
+                val tracks = if (archiveEntry == null && ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
                 // Retaining tracks referenced by any other descriptor is conservative and safe.
                 val shared = tracks.any { trackReferences.getValue(it.toString().lowercase()) > 1 } ||
@@ -141,7 +152,8 @@ class LibraryScanner {
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
                     format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
                     deleteSource = options.deleteSource && !shared && options.tool != DesktopTool.ChdExtract && options.tool != DesktopTool.ChdMerge, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
-                    warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
+                    warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList(),
+                    archiveEntry = archiveEntry, unpackedBytes = unpackedBytes)
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
         return Preview(items, notices, paths.size)

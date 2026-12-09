@@ -19,8 +19,8 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         if (item.tool == DesktopTool.ChdMerge) { mergeCueBin(item, token, progress); return 0 }
         if (item.tool == DesktopTool.Verify) { verifySwitch(item, token, progress); return 0 }
         runtime.validate(item.tool, token)
-        val source = store.localPath(item.source); val target = store.localPath(item.target)
-        require(source != target) { "Output must differ from the source. Choose another output folder." }
+        val archive = store.localPath(item.source); val target = store.localPath(item.target)
+        require(archive != target) { "Output must differ from the source. Choose another output folder." }
         val expectedTarget = if (item.overwrite) item.targetStamp else null
         require(!store.exists(target.toString()) || expectedTarget != null) { "Output already exists: $target. Scan again and confirm overwrite." }
         val available = store.freeSpace(target.toString())
@@ -29,6 +29,10 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         val workspace = store.createWorkspace(item.target)
         val temp = workspace.resolve(target.fileName)
         try {
+            // A zip or 7z is unpacked into the private workspace first; the converter then reads the unpacked image.
+            val source = if (item.archiveEntry != null)
+                ArchiveInputs.unpack(archive, workspace.resolve("unpacked"), item.archiveEntry, item.unpackedBytes, token, progress)
+            else archive
             progress(null, "Converting")
             ToolRunners.forTool(item.tool).run(JobContext(item, source, temp, workspace, token, runtime, host.keys, processes, progress, host.cpuLimit()))
             require(Files.isRegularFile(temp) && Files.size(temp) > 0) { "Converter did not create a valid output file." }
