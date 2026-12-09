@@ -153,7 +153,11 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     when (page) {
                         "queue" -> QueueScreen(jobs, queue, scope, ::notify)
-                        "library" -> LibraryScreen(libraryState, scope, prefs.romFolder, ::notify)
+                        "library" -> LibraryScreen(libraryState, scope, prefs.romFolder, ::notify) { target, folder, only ->
+                            // Open the tool on the same folder, limited to the ticked games, and scan straight away.
+                            toolStates.getValue(target).apply { input = folder; this.only = only; preview = null; selected = emptySet(); autoScan = true }
+                            tool = target; page = "tool"
+                        }
                         "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {

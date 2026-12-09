@@ -58,10 +58,14 @@ internal class LibraryUiState {
     var scanning by mutableStateOf(false)
     var token by mutableStateOf<StopToken?>(null)
     var filter by mutableStateOf(LibraryFilter())
+    /** The folder that was scanned (checked and normalised), so ticked games can be turned into full paths. */
+    var scannedRoot by mutableStateOf("")
+    /** Relative paths of the ticked games. */
+    var ticked by mutableStateOf(setOf<String>())
 }
 
 @Composable
-internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, defaultFolder: String, notify: (String) -> Unit) {
+internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, defaultFolder: String, notify: (String) -> Unit, sendToTool: (DesktopTool, String, Set<String>) -> Unit) {
     var folder by state::folder
     LaunchedEffect(defaultFolder) { if (folder.isBlank()) folder = defaultFolder }
     fun scan() {
@@ -71,7 +75,7 @@ internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, default
         val stop = StopToken(); state.token = stop
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { LibraryIndex.scan(root, stop) } }
-                .onSuccess { state.entries = it; state.filter = LibraryFilter() }
+                .onSuccess { state.entries = it; state.filter = LibraryFilter(); state.ticked = emptySet(); state.scannedRoot = root.toString() }
                 .onFailure { notify(if (it is WorkStopped) "Scan stopped." else it.message.orEmpty()) }
             state.scanning = false
         }
@@ -86,13 +90,13 @@ internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, default
             if (state.scanning) OutlinedButton(onClick = { state.token?.cancelled = true }) { Text("Stop") }
         }
         if (state.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (entries != null) LibraryList(entries, state)
+        if (entries != null) LibraryList(entries, state, sendToTool)
     }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.LibraryList(entries: List<LibraryEntry>, state: LibraryUiState) {
+private fun ColumnScope.LibraryList(entries: List<LibraryEntry>, state: LibraryUiState, sendToTool: (DesktopTool, String, Set<String>) -> Unit) {
     val filter = state.filter
     val shown = remember(entries, filter) { filter.apply(entries) }
     val systems = remember(entries) { entries.map { it.system }.distinct().sortedBy { it.lowercase() } }
@@ -106,17 +110,31 @@ private fun ColumnScope.LibraryList(entries: List<LibraryEntry>, state: LibraryU
         Choice("Sort by", filter.sort, LibrarySort.entries, { it.label }, true) { state.filter = filter.copy(sort = it) }
         TextButton(onClick = { state.filter = filter.copy(descending = !filter.descending) }) { Text(if (filter.descending) "Descending ↓" else "Ascending ↑") }
     }
+    val tickedGames = entries.filter { it.path in state.ticked }
+    if (tickedGames.isNotEmpty()) Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text("${tickedGames.size} selected (${size(tickedGames.sumOf { it.sizeBytes })})", color = MaterialTheme.colorScheme.onSecondaryContainer)
+            LibrarySelection.byTool(tickedGames).forEach { (tool, games) ->
+                Button(onClick = { sendToTool(tool, state.scannedRoot, games.map { Path.of(state.scannedRoot).resolve(it.path).normalize().toString() }.toSet()) }) { Text("${tool.title} (${games.size})") }
+            }
+            if (LibrarySelection.byTool(tickedGames).isEmpty()) Text("Nothing to convert here: these games are already compressed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            TextButton(onClick = { state.ticked = emptySet() }) { Text("Clear selection") }
+        }
+    }
     Text(if (shown.size == entries.size) "Showing all ${shown.size}" else "Showing ${shown.size} of ${entries.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Surface(shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn {
             item {
                 Row(Modifier.fillMaxWidth().padding(12.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val allShownTicked = shown.isNotEmpty() && shown.all { it.path in state.ticked }
+                    Checkbox(allShownTicked, { on -> state.ticked = if (on) state.ticked + shown.map { it.path } else state.ticked - shown.map { it.path }.toSet() }, Modifier.size(20.dp))
                     listOf("GAME" to 4f, "SYSTEM" to 1.6f, "FORMAT" to 1f, "SIZE" to 1.2f, "STATE" to 1.6f).forEach { (label, weight) -> Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(weight)) }
                 }
                 HorizontalDivider()
             }
             items(shown, key = { it.path }) { game ->
                 Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(game.path in state.ticked, { on -> state.ticked = if (on) state.ticked + game.path else state.ticked - game.path }, Modifier.size(20.dp))
                     Column(Modifier.weight(4f)) {
                         Text(game.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         if (game.path != game.name) Text(game.path.substringBeforeLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

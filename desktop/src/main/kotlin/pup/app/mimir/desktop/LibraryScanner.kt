@@ -77,6 +77,7 @@ class LibraryScanner {
         val aliases = options.tool.converter?.folderAliases.orEmpty()
         for (path in paths.sortedBy { it.toString().lowercase() }) {
             token.check()
+            if (options.only != null && path.toString() !in options.only) continue
             var ext = path.fileName.toString().substringAfterLast('.', "").lowercase()
             // Disc images inside a .zip or .7z: look inside, and treat the image we find as the input.
             var archiveEntry: String? = null; var unpackedBytes = 0L

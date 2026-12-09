@@ -45,6 +45,10 @@ internal class ToolState {
     var nsz by mutableStateOf(NszOptions())
     var delete by mutableStateOf(false)
     var overwrite by mutableStateOf(false)
+    /** Full paths of the games chosen in the Library; the next scan is limited to them. Null scans the whole folder. */
+    var only by mutableStateOf<Set<String>?>(null)
+    /** Set by the Library so the screen scans as soon as it opens. */
+    var autoScan by mutableStateOf(false)
     var estimate by mutableStateOf<String?>(null)
     var estimating by mutableStateOf(false)
     var estimateToken by mutableStateOf<StopToken?>(null)

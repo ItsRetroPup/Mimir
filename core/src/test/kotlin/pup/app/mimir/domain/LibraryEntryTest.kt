@@ -52,3 +52,13 @@ class LibraryEntryTest {
         assertEquals(listOf("A Game.cue", "B Game.chd", "C Game.gba", "D Game.zip"), LibraryFilter(sort = LibrarySort.Size, descending = true).apply(games).map { it.name })
     }
 }
+
+class LibrarySelectionTest {
+    @Test fun groupsTickedGamesByToolAndSkipsCompressedOnes() {
+        val picked = listOf("PS1/A.cue", "PS1/B.iso", "gba/C.gba", "PS1/Done.chd").map { LibraryKinds.describe(it, 10)!! }
+        val groups = LibrarySelection.byTool(picked)
+        assertEquals(listOf(DesktopTool.Archive, DesktopTool.Chd).toSet(), groups.keys.toSet())
+        assertEquals(listOf("A.cue", "B.iso"), groups.getValue(DesktopTool.Chd).map { it.name })
+        assertEquals(emptyMap<DesktopTool, List<LibraryEntry>>(), LibrarySelection.byTool(listOf(LibraryKinds.describe("PS1/Done.chd", 1)!!)))
+    }
+}
