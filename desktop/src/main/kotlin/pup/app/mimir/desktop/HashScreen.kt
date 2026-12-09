@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.*
 import pup.app.mimir.domain.*
 import java.nio.file.Files
@@ -67,6 +68,7 @@ internal fun HashScreen(state: HashState, cache: HashCache, scope: CoroutineScop
                 }
             }
         }
+        if (report != null) DuplicatesSection(report)
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Hash cache: $cacheSize files remembered. It only speeds up repeat scans and is rebuilt if you clear it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -81,4 +83,21 @@ private fun saveHashReport(report: HashReport, extension: String, notify: (Strin
     runCatching {
         Files.writeString(path, when (extension) { "csv" -> report.toCsv(); "json" -> report.toJson(); else -> report.toHtml() })
     }.onSuccess { notify("Saved report to $path") }.onFailure { notify("Could not save the report: ${it.message}") }
+}
+
+/** Lists identical files found by the hash report. Advice only: nothing is deleted or moved. */
+@Composable
+private fun ColumnScope.DuplicatesSection(report: HashReport) {
+    val groups = remember(report) { DuplicateFinder.find(report.files) }
+    if (groups.isEmpty()) { Text("No duplicate files: every file has different contents.", style = MaterialTheme.typography.bodyMedium); return }
+    Text("${groups.sumOf { it.paths.size - 1 }} duplicate files, ${size(groups.sumOf { it.wastedBytes })} that could be freed by keeping one copy of each. Mimir only lists them: nothing is deleted.", style = MaterialTheme.typography.titleSmall)
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        items(groups, key = { it.sha256 + it.size }) { group ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text("${group.paths.size} copies · ${size(group.size)} each", style = MaterialTheme.typography.labelLarge)
+                group.paths.forEachIndexed { i, path -> Text((if (i == 0) "Keep: " else "Copy: ") + path, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+            }
+            HorizontalDivider()
+        }
+    }
 }
