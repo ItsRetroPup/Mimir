@@ -75,10 +75,14 @@ data class WorkItem(
     val overwrite: Boolean = false,
     val targetStamp: Stamp? = null,
     val warnings: List<String> = emptyList(),
+    /** When the source is a .zip or .7z: the disc image inside it that the converter should read. */
+    val archiveEntry: String? = null,
+    /** Total size once the archive is unpacked, so the free-space check can allow for it. */
+    val unpackedBytes: Long = 0,
 ) {
     val inputBytes: Long get() = stamps.filterKeys { it != patch }.values.sumOf { it.size }
     val workspaceBytes: Long get() = if (tool == DesktopTool.Organizer) 0 else
-        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract, DesktopTool.RvzRestore -> 3L; DesktopTool.ChdMerge -> 1L; else -> 1L }) + 64L * 1024 * 1024
+        inputBytes * (when (tool) { DesktopTool.Rvz, DesktopTool.Zcci -> 2L; DesktopTool.ChdExtract, DesktopTool.RvzRestore -> 3L; DesktopTool.ChdMerge -> 1L; else -> 1L }) + 64L * 1024 * 1024 + unpackedBytes
     val claims: Set<String> get() = (stamps.keys + actions.flatMap { listOf(it.source, it.target) } + target)
         .filter { it.isNotBlank() }.map { Path.of(it).toAbsolutePath().normalize().toString().let { path -> if (caseSensitiveFiles) path else path.lowercase() } }.toSet()
 }

@@ -74,6 +74,20 @@ class DesktopIntegrationTest {
         assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root)).items.isEmpty())
         assertEquals(root.resolve("game (2)").toString(), LibraryScanner().scan(ScanOptions(DesktopTool.ChdExtract, root, conflictPolicy = ConflictPolicy.KeepBoth)).items.single().target)
     }
+    @Test fun discImagesInsideAZipArePlannedAndOtherArchivesAreIgnored() {
+        val root = dir(); val iso = ByteArray(4096) { 7 }
+        fun zip(name: String, vararg files: Pair<String, ByteArray>) = java.util.zip.ZipOutputStream(Files.newOutputStream(root.resolve(name))).use { z -> files.forEach { (n, b) -> z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() } }
+        zip("Game.zip", "Game.iso" to iso, "readme.txt" to byteArrayOf(1))
+        zip("Cart.zip", "Cart.gba" to iso)
+        zip("Twins.zip", "a.iso" to iso, "b.iso" to iso)
+        val rvz = LibraryScanner().scan(ScanOptions(DesktopTool.Rvz, root))
+        val item = rvz.items.single()
+        assertEquals("Game.zip", item.title); assertEquals("Game.iso", item.archiveEntry); assertEquals(iso.size + 1L, item.unpackedBytes)
+        assertEquals(root.resolve("Game.rvz").toString(), item.target)
+        assertTrue(item.workspaceBytes > item.unpackedBytes)
+        assertTrue(rvz.notices.any { it.contains("Twins.zip") })   // two images: refused, not guessed
+        assertTrue(LibraryScanner().scan(ScanOptions(DesktopTool.Chd, root)).items.any { it.title == "Game.zip" })
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()
