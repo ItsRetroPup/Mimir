@@ -42,6 +42,19 @@ class DesktopIntegrationTest {
         assertEquals(root.resolve("game").toString(), item.target)
         assertFalse(item.deleteSource)
     }
+    @Test fun mergeJoinsTrackFilesIntoOneVerifiedBinAndKeepsOriginals() {
+        val root = dir(); val sector = 2352
+        val t1 = Files.write(root.resolve("G (Track 1).bin"), ByteArray(sector * 4) { 1 }); val t2 = Files.write(root.resolve("G (Track 2).bin"), ByteArray(sector * 2) { 2 })
+        val cue = Files.writeString(root.resolve("G.cue"), "FILE \"G (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\nFILE \"G (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n")
+        Files.writeString(root.resolve("Single.cue"), "FILE \"S.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"); Files.write(root.resolve("S.bin"), ByteArray(sector))
+        val item = LibraryScanner().scan(ScanOptions(DesktopTool.ChdMerge, root, deleteSource = true)).items.single()
+        assertEquals(root.resolve("G").toString(), item.target); assertFalse(item.deleteSource)
+        engine(root).execute(item, StopToken()) { _, _ -> }
+        assertEquals(ByteArray(sector * 4) { 1 }.toList() + ByteArray(sector * 2) { 2 }.toList(), Files.readAllBytes(root.resolve("G/G.bin")).toList())
+        assertTrue(Files.readString(root.resolve("G/G.cue")).contains("INDEX 01 00:00:04")) // track 2 starts 4 sectors (4 frames) in
+        assertTrue(Files.exists(cue) && Files.exists(t1) && Files.exists(t2))
+        assertThrows(IllegalArgumentException::class.java) { engine(root).execute(item, StopToken()) { _, _ -> } } // never overwrites
+    }
     @Test fun rvzRestorePlansAnIsoNextToEachRvz() {
         val root = dir(); Files.write(root.resolve("Game.rvz"), ByteArray(64)); Files.write(root.resolve("Other.iso"), ByteArray(64))
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.RvzRestore, root)).items.single()
@@ -102,7 +115,7 @@ class DesktopIntegrationTest {
     }
     @Test fun everyConverterToolHasARunner() {
         // The organiser, Verify and the two "extract" tools are handled by the engine itself; every other tool must be registered in ToolRunners.
-        DesktopTool.entries.filter { it !in setOf(DesktopTool.Organizer, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.ChdExtract) }.forEach { assertNotNull(ToolRunners.forTool(it)) }
+        DesktopTool.entries.filter { it !in setOf(DesktopTool.Organizer, DesktopTool.Verify, DesktopTool.Extract, DesktopTool.ChdExtract, DesktopTool.ChdMerge) }.forEach { assertNotNull(ToolRunners.forTool(it)) }
     }
     @Test fun switchCompressionOptionsTravelWithTheJob() {
         val root = dir(); Files.write(root.resolve("Game [0100000000000000].nsp"), ByteArray(4096))

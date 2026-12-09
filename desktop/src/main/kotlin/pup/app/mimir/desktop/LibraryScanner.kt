@@ -86,6 +86,7 @@ class LibraryScanner {
                 DesktopTool.Archive -> ext in RomZipperPlanner.supportedExtensions
                 DesktopTool.Verify, DesktopTool.Extract -> ext in setOf("nsp", "nsz") // any folder depth is fine
                 DesktopTool.ChdExtract, DesktopTool.ChdUpgrade -> ext == "chd"
+                DesktopTool.ChdMerge -> ext == "cue"
                 // Switch: packages and cartridge images, compressed (NSP/XCI) or not (NSZ/XCZ).
                 DesktopTool.Nsz -> ext in setOf("nsp", "xci") && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
                 DesktopTool.Nsp -> ext in setOf("nsz", "xcz") && (direct || parentNames.any { SystemFolders.matches(it, aliases) })
@@ -98,6 +99,10 @@ class LibraryScanner {
                 if (options.tool == DesktopTool.Xiso) {
                     val offset = RandomAccessFile(path.toFile(), "r").use { Xiso.findPartitionOffset(LocalImage(it), it.length()) }
                     if (offset == null || offset == 0L) continue
+                }
+                if (options.tool == DesktopTool.ChdMerge) {
+                    // A sheet that already points at one file has nothing to merge, so it is left out quietly.
+                    if (!CueMerger.needsMerge(Files.readAllLines(path))) continue
                 }
                 if (options.tool == DesktopTool.ChdUpgrade) {
                     val version = RandomAccessFile(path.toFile(), "r").use { ChdHeader.version(LocalImage(it), it.length()) }
@@ -114,13 +119,13 @@ class LibraryScanner {
                     else -> options.tool.extension
                 }
                 val target = if (options.tool == DesktopTool.Verify) path  // nothing is written
-                    else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
+                    else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))
                     else if (options.output != null) SafeFiles.checked(options.output.resolve(relative).resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension"))
                     else if (options.tool == DesktopTool.Xiso) path.parent.resolve("XISO").resolve(path.fileName)
                     else if (options.tool == DesktopTool.ChdUpgrade) path.parent.resolve("CHD v5").resolve(path.fileName)
                     else path.resolveSibling("${path.fileName.toString().substringBeforeLast('.')}.$extension")
                 require(target != path || options.tool == DesktopTool.Verify) { "Choose a separate output folder for ${options.tool.title}; source replacement is not enabled." }
-                if ((options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract) && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
+                if ((options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) && Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { notices += "Skipped ${path.fileName}: the folder $target already exists"; continue }
                 if (!reserved.add(target.toString().lowercase())) { notices += "Skipped $path: duplicate output $target"; continue }
                 val tracks = if (ext in setOf("cue", "gdi")) descriptorCache.getValue(path).getOrThrow() else emptyList()
                 val inputs = listOf(path) + tracks
@@ -130,7 +135,7 @@ class LibraryScanner {
                 items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
                     format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
-                    deleteSource = options.deleteSource && !shared && options.tool != DesktopTool.ChdExtract, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
+                    deleteSource = options.deleteSource && !shared && options.tool != DesktopTool.ChdExtract && options.tool != DesktopTool.ChdMerge, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
                     warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList())
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
