@@ -130,7 +130,7 @@ class LibraryScanner {
                     options.tool == DesktopTool.Nsp && ext == "xcz" -> "xci"
                     else -> options.tool.extension
                 }
-                val usesTemplate = options.outputTemplate.isNotBlank() && options.tool.converter != null || options.outputTemplate.isNotBlank() && options.tool in setOf(DesktopTool.Archive, DesktopTool.ChdUpgrade)
+                val usesTemplate = options.outputTemplate.isNotBlank() && options.tool.usesOutputTemplate
                 var target = if (usesTemplate) templateTarget(options, root, path, relative, extension)
                     else if (options.tool == DesktopTool.Verify) path  // nothing is written
                     else if (options.tool == DesktopTool.Extract || options.tool == DesktopTool.ChdExtract || options.tool == DesktopTool.ChdMerge) (options.output?.let { SafeFiles.checked(it.resolve(relative).parent ?: it) } ?: path.parent).resolve(path.fileName.toString().substringBeforeLast('.'))

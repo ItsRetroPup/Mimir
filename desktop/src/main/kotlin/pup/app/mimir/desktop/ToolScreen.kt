@@ -94,7 +94,7 @@ internal fun ToolScreen(tool: DesktopTool, state: ToolState, prefs: Preferences,
             }
             Text(guide.outputHelp, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (tool.converter != null || tool == DesktopTool.Archive || tool == DesktopTool.ChdUpgrade) OutputTemplateField(prefs.outputTemplate, !scanning) { savePrefs(prefs.copy(outputTemplate = it)); invalidate() }
+        if (tool.usesOutputTemplate) OutputTemplateField(prefs.outputTemplate, !scanning) { savePrefs(prefs.copy(outputTemplate = it)); invalidate() }
         if (needsKeys && !hasKeys) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Switch keys needed", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
