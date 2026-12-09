@@ -81,6 +81,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         var page by remember { mutableStateOf("tool") }
         val hashState = remember { HashState() }
         val libraryState = remember { LibraryUiState() }
+        val datState = remember { DatUiState() }
         val hashCache = remember { HashCache(storage.hashCachePath) }
         // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
         LaunchedEffect(prefs.romFolder) {
@@ -134,6 +135,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     HorizontalDivider()
                     NavigationDrawerItem(label = { Text("Library") }, selected = page == "library", onClick = { page = "library" }, icon = { Icon(Icons.Outlined.VideoLibrary, null) })
+                    NavigationDrawerItem(label = { Text("DAT check") }, selected = page == "dats", onClick = { page = "dats" }, icon = { Icon(Icons.Outlined.VerifiedUser, null) })
                     NavigationDrawerItem(label = { Text("Hash report") }, selected = page == "hashes", onClick = { page = "hashes" }, icon = { Icon(Icons.Outlined.Tag, null) })
                     NavigationDrawerItem(label = { Text("Queue & history") }, selected = page == "queue", onClick = { page = "queue" }, icon = { Icon(Icons.Outlined.PlaylistPlay, null) },
                         badge = { Text(jobs.count { it.status in setOf(JobStatus.Queued, JobStatus.Running) }.toString()) })
@@ -158,6 +160,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                             toolStates.getValue(target).apply { input = folder; this.only = only; preview = null; selected = emptySet(); autoScan = true }
                             tool = target; page = "tool"
                         }
+                        "dats" -> DatScreen(datState, storage.datDirectory, hashCache, scope, prefs.romFolder, ::notify)
                         "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
