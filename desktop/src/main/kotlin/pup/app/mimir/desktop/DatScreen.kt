@@ -55,10 +55,12 @@ internal class DatUiState {
     var progress by mutableStateOf<HashReport.Companion.Progress?>(null)
     var token by mutableStateOf<StopToken?>(null)
     var show by mutableStateOf<DatStatus?>(null)
+    var oneGame by mutableStateOf(false)
 }
 
 @Composable
-internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, scope: CoroutineScope, defaultFolder: String, notify: (String) -> Unit) {
+internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, scope: CoroutineScope, prefs: Preferences, savePrefs: (Preferences) -> Unit, notify: (String) -> Unit) {
+    val defaultFolder = prefs.romFolder
     var folder by state::folder
     LaunchedEffect(defaultFolder) { if (folder.isBlank()) folder = defaultFolder }
     LaunchedEffect(Unit) { if (state.dats == null) state.dats = withContext(Dispatchers.IO) { DatFiles.load(datDirectory) } }
@@ -113,13 +115,13 @@ internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, 
                 Text("${p.done} of ${p.total} files · ${p.fromCache} from the cache · ${p.current}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             } else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (results != null) DatResults(results, state)
+        if (results != null) DatResults(results, state, prefs, savePrefs)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState) {
+private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState, prefs: Preferences, savePrefs: (Preferences) -> Unit) {
     val counts = remember(results) { DatCheck.counts(results) }
     if (results.isEmpty()) { Text("No game files found in this folder."); return }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,6 +129,30 @@ private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState
         DatStatus.entries.forEach { status -> FilterChip(state.show == status, { state.show = if (state.show == status) null else status }, label = { Text("${status.label} ${counts.getValue(status)}") }) }
     }
     val shown = remember(results, state.show) { results.filter { state.show == null || it.status == state.show } }
+    var oneGame by state::oneGame
+    FilterChip(oneGame, { oneGame = !oneGame }, label = { Text("One game per title") })
+    if (oneGame) {
+        var order by remember(prefs.regionOrder) { mutableStateOf(prefs.regionOrder) }
+        val choices = remember(results, prefs.regionOrder) { OneGameOneRom.choose(results, OneGameOneRom.parseOrder(prefs.regionOrder)) }
+        val extras = choices.filter { !it.keep }
+        OutlinedTextField(order, { order = it; savePrefs(prefs.copy(regionOrder = it)) }, singleLine = true, label = { Text("Region order, best first (comma separated)") }, modifier = Modifier.fillMaxWidth())
+        Text(if (extras.isEmpty()) "No duplicate titles among your verified games." else "${extras.size} extra copies (${size(extras.sumOf { it.row.size })}) of titles you already have in a better version. This is advice only: Mimir does not delete or move anything.", style = MaterialTheme.typography.bodyMedium)
+        Surface(shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn {
+                items(choices.filter { c -> choices.count { it.title.equals(c.title, true) } > 1 }, key = { it.row.path }) { c ->
+                    Column(Modifier.fillMaxWidth().padding(12.dp, 8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(c.row.path, Modifier.weight(3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (c.keep) "Keep" else "Extra", Modifier.weight(1f), color = if (c.keep) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        }
+                        Text("${c.row.gameName} · ${c.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+        return
+    }
     Surface(shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn {
             items(shown, key = { it.path }) { row ->

@@ -7,7 +7,7 @@ enum class DatStatus(val label: String) {
 }
 
 /** One file's result. [gameName] and [system] are filled in only when the file was verified. */
-data class DatCheckRow(val path: String, val status: DatStatus, val gameName: String?, val system: String?, val note: String)
+data class DatCheckRow(val path: String, val status: DatStatus, val gameName: String?, val system: String?, val note: String, val size: Long = 0)
 
 /**
  * Compares the hashes of the files in a folder with the DATs the user imported. A DAT lists the exact
@@ -26,25 +26,27 @@ object DatCheck {
 
     fun check(rows: List<HashRow>, catalogues: List<DatCatalogue>): List<DatCheckRow> {
         val matcher = DatMatcher(catalogues)
-        return rows.mapNotNull { row ->
-            val name = row.path.substringAfterLast('/')
-            val extension = name.substringAfterLast('.', "").lowercase()
-            when {
-                name.startsWith(".") || extension in ignored -> null
-                extension in containers -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "Compressed files need to be unpacked to be checked. That comes in a later update.")
-                extension in descriptors -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "A disc description. Whole-disc checks come in a later update.")
-                else -> {
-                    val fingerprint = RomFingerprint(row.size, row.crc32, row.md5, row.sha1, row.sha256)
-                    val match = matcher.match(LibraryGame(row.path, listOf(row.path), listOf(LibraryContent(row.path, fingerprint))))
-                    when {
-                        match.matched != null -> DatCheckRow(row.path, DatStatus.Verified, match.matched.name, match.catalogue?.system, "Matches the official release.")
-                        match.reason == "Ambiguous DAT match" -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "Matches more than one game in your DATs.")
-                        extension in maybeTrack -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "May be one track of a multi-track disc. Whole-disc checks come in a later update.")
-                        else -> DatCheckRow(row.path, DatStatus.NotInDat, null, null, "No game in your DATs has these exact bytes. It may be modified, damaged, or from a system you have no DAT for.")
-                    }
+        return rows.mapNotNull { row -> checkOne(row, matcher)?.copy(size = row.size) }.sortedBy { it.path.lowercase() }
+    }
+
+    private fun checkOne(row: HashRow, matcher: DatMatcher): DatCheckRow? {
+        val name = row.path.substringAfterLast('/')
+        val extension = name.substringAfterLast('.', "").lowercase()
+        return when {
+            name.startsWith(".") || extension in ignored -> null
+            extension in containers -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "Compressed files need to be unpacked to be checked. That comes in a later update.")
+            extension in descriptors -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "A disc description. Whole-disc checks come in a later update.")
+            else -> {
+                val fingerprint = RomFingerprint(row.size, row.crc32, row.md5, row.sha1, row.sha256)
+                val match = matcher.match(LibraryGame(row.path, listOf(row.path), listOf(LibraryContent(row.path, fingerprint))))
+                when {
+                    match.matched != null -> DatCheckRow(row.path, DatStatus.Verified, match.matched.name, match.catalogue?.system, "Matches the official release.")
+                    match.reason == "Ambiguous DAT match" -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "Matches more than one game in your DATs.")
+                    extension in maybeTrack -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "May be one track of a multi-track disc. Whole-disc checks come in a later update.")
+                    else -> DatCheckRow(row.path, DatStatus.NotInDat, null, null, "No game in your DATs has these exact bytes. It may be modified, damaged, or from a system you have no DAT for.")
                 }
             }
-        }.sortedBy { it.path.lowercase() }
+        }
     }
 
     fun counts(results: List<DatCheckRow>): Map<DatStatus, Int> = DatStatus.entries.associateWith { status -> results.count { it.status == status } }

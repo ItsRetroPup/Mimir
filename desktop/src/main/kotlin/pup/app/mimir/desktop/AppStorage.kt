@@ -14,7 +14,8 @@ data class Preferences(val theme: String = "system", val skippedVersion: String 
     /** False until the first-run wizard has been finished or skipped. */ val onboarded: Boolean = false,
     /** Where the user keeps their ROMs; pre-fills the folder field of every tool. */ val romFolder: String = "",
     /** What tools do when an output already exists. */ val conflictPolicy: ConflictPolicy = ConflictPolicy.Ask,
-    /** Output-path pattern for converters; blank = each tool's usual place. */ val outputTemplate: String = "")
+    /** Output-path pattern for converters; blank = each tool's usual place. */ val outputTemplate: String = "",
+    /** Region order for the one-game-per-title advice, best first. */ val regionOrder: String = "USA, Europe, Japan, World")
 
 @Serializable
 data class ToolStatFile(val games: Int = 0, val spaceSavedBytes: Long = 0)
