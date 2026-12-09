@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import pup.app.mimir.domain.*
 import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 
@@ -53,7 +52,7 @@ internal object LibraryIndex {
 }
 
 /** What the Library page remembers while you visit other pages. */
-internal class LibraryState {
+internal class LibraryUiState {
     var folder by mutableStateOf("")
     var entries by mutableStateOf<List<LibraryEntry>?>(null)
     var scanning by mutableStateOf(false)
@@ -62,12 +61,12 @@ internal class LibraryState {
 }
 
 @Composable
-internal fun LibraryScreen(state: LibraryState, scope: CoroutineScope, defaultFolder: String, notify: (String) -> Unit) {
+internal fun LibraryScreen(state: LibraryUiState, scope: CoroutineScope, defaultFolder: String, notify: (String) -> Unit) {
     var folder by state::folder
     LaunchedEffect(defaultFolder) { if (folder.isBlank()) folder = defaultFolder }
     fun scan() {
         val root = runCatching { SafeFiles.checked(Path.of(folder)) }.getOrNull()
-        if (root == null || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(root)) { notify("Choose an existing ROM folder."); return }
+        if (root == null || !Files.isDirectory(root)) { notify("Choose an existing ROM folder."); return }
         state.scanning = true; state.entries = null
         val stop = StopToken(); state.token = stop
         scope.launch {
@@ -91,8 +90,9 @@ internal fun LibraryScreen(state: LibraryState, scope: CoroutineScope, defaultFo
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun LibraryList(entries: List<LibraryEntry>, state: LibraryState) {
+private fun ColumnScope.LibraryList(entries: List<LibraryEntry>, state: LibraryUiState) {
     val filter = state.filter
     val shown = remember(entries, filter) { filter.apply(entries) }
     val systems = remember(entries) { entries.map { it.system }.distinct().sortedBy { it.lowercase() } }

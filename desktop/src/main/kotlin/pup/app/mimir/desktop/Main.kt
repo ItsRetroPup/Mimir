@@ -80,7 +80,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         val toolStates = remember { DesktopTool.entries.associateWith { ToolState() } }
         var page by remember { mutableStateOf("tool") }
         val hashState = remember { HashState() }
-        val libraryState = remember { LibraryState() }
+        val libraryState = remember { LibraryUiState() }
         val hashCache = remember { HashCache(storage.hashCachePath) }
         // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
         LaunchedEffect(prefs.romFolder) {
