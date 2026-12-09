@@ -25,7 +25,7 @@ data class SavingsEstimate(
             if (usable.isEmpty() || totalInputBytes <= 0) return null
             val ratios = usable.map { it.outputBytes.toDouble() / it.inputBytes }.sorted()
             val median = if (ratios.size % 2 == 1) ratios[ratios.size / 2] else (ratios[ratios.size / 2 - 1] + ratios[ratios.size / 2]) / 2
-            fun saved(ratio: Double) = (totalInputBytes * (1.0 - ratio)).toLong()
+            fun saved(ratio: Double) = Math.round(totalInputBytes * (1.0 - ratio))
             return SavingsEstimate(usable.size, totalInputBytes, saved(median), saved(ratios.first()), saved(ratios.last()), median)
         }
     }
