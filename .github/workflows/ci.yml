@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: JVM tests and desktop compilation
         shell: bash
-        run: ./gradlew test :desktop:classes --stacktrace
+        run: ./gradlew :core:test :desktop:test :desktop:classes --stacktrace
       - name: Worker and build-tool tests
         run: python -m unittest discover -s scripts/tests -v
       - name: Build self-contained app image

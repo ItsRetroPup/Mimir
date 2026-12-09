@@ -60,7 +60,7 @@ jobs:
         env:
           MIMIR_TEST_RUNTIME: ${{ github.workspace }}/runtime/bundles/${{ matrix.platform }}
           MIMIR_TEST_CHDMAN: ${{ github.workspace }}/runtime/bundles/${{ matrix.platform }}/bin/chdman${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: ./gradlew test --stacktrace
+        run: ./gradlew :core:test :desktop:test --stacktrace
       - name: Archive runtime without losing executable permissions
         shell: bash
         run: tar -czf runtime-${{ matrix.platform }}.tar.gz -C runtime/bundles ${{ matrix.platform }}
