@@ -43,6 +43,8 @@ class AppStorage(val directory: Path = defaultDirectory()) : JobStore, EngineHos
     val hashCachePath: Path get() = directory.resolve("hash-cache.json")
     /** Where the DAT files you import are kept. */
     val datDirectory: Path get() = directory.resolve("dats")
+    /** The record of the last "rename to official names", used by Undo. */
+    val renameJournalPath: Path get() = directory.resolve("last-rename.jsonl")
     override fun cpuLimit(): CpuLimit = CpuLimit.from(loadPreferences())
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     init { SafeFiles.privateDirectory(SafeFiles.checked(directory)) }
