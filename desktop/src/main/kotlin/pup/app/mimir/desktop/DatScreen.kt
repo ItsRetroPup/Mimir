@@ -57,12 +57,15 @@ internal class DatUiState {
     var show by mutableStateOf<DatStatus?>(null)
     var oneGame by mutableStateOf(false)
     var missingView by mutableStateOf(false)
+    var renameView by mutableStateOf(false)
+    /** The folder that was checked (normalised), so renames know where the files are. */
+    var root by mutableStateOf("")
     /** True lists every missing release, false only titles you have no release of. */
     var allReleases by mutableStateOf(false)
 }
 
 @Composable
-internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, scope: CoroutineScope, prefs: Preferences, savePrefs: (Preferences) -> Unit, notify: (String) -> Unit) {
+internal fun DatScreen(state: DatUiState, datDirectory: Path, journal: Path, cache: HashCache, scope: CoroutineScope, prefs: Preferences, savePrefs: (Preferences) -> Unit, notify: (String) -> Unit) {
     val defaultFolder = prefs.romFolder
     var folder by state::folder
     LaunchedEffect(defaultFolder) { if (folder.isBlank()) folder = defaultFolder }
@@ -79,7 +82,7 @@ internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, 
     fun start() {
         val root = runCatching { SafeFiles.checked(Path.of(folder)) }.getOrNull()
         if (root == null || !Files.isDirectory(root)) { notify("Choose an existing ROM folder."); return }
-        state.running = true; state.results = null; state.show = null
+        state.running = true; state.results = null; state.show = null; state.root = root.toString()
         val stop = StopToken(); state.token = stop
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { DatCheck.check(HashReport.scan(root, cache, stop) { state.progress = it }.files, dats.map { it.catalogue }) } }
@@ -118,13 +121,13 @@ internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, 
                 Text("${p.done} of ${p.total} files · ${p.fromCache} from the cache · ${p.current}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             } else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (results != null) DatResults(results, dats.map { it.catalogue }, state, prefs, savePrefs)
+        if (results != null) DatResults(results, dats.map { it.catalogue }, state, prefs, savePrefs, journal, scope, notify)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.DatResults(results: List<DatCheckRow>, catalogues: List<DatCatalogue>, state: DatUiState, prefs: Preferences, savePrefs: (Preferences) -> Unit) {
+private fun ColumnScope.DatResults(results: List<DatCheckRow>, catalogues: List<DatCatalogue>, state: DatUiState, prefs: Preferences, savePrefs: (Preferences) -> Unit, journal: Path, scope: CoroutineScope, notify: (String) -> Unit) {
     val counts = remember(results) { DatCheck.counts(results) }
     if (results.isEmpty()) { Text("No game files found in this folder."); return }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,9 +138,11 @@ private fun ColumnScope.DatResults(results: List<DatCheckRow>, catalogues: List<
     var oneGame by state::oneGame
     var missingView by state::missingView
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(oneGame, { oneGame = !oneGame; if (oneGame) missingView = false }, label = { Text("One game per title") })
-        FilterChip(missingView, { missingView = !missingView; if (missingView) oneGame = false }, label = { Text("What's missing") })
+        FilterChip(oneGame, { oneGame = !oneGame; if (oneGame) { missingView = false; state.renameView = false } }, label = { Text("One game per title") })
+        FilterChip(missingView, { missingView = !missingView; if (missingView) { oneGame = false; state.renameView = false } }, label = { Text("What's missing") })
+        FilterChip(state.renameView, { state.renameView = !state.renameView; if (state.renameView) { oneGame = false; missingView = false } }, label = { Text("Rename to official names") })
     }
+    if (state.renameView) { RenameView(results, state, journal, scope, notify); return }
     if (missingView) { MissingView(remember(results, catalogues) { DatCompleteness.compute(catalogues, results) }, state); return }
     if (oneGame) {
         var order by remember(prefs.regionOrder) { mutableStateOf(prefs.regionOrder) }
@@ -200,4 +205,66 @@ private fun ColumnScope.MissingView(completeness: List<CatalogueCompleteness>, s
             }
         }
     }
+}
+
+/**
+ * Preview of "rename to official names". Nothing happens until you confirm, a rename never overwrites a file,
+ * and the last rename can be undone from here.
+ */
+@Composable
+private fun ColumnScope.RenameView(results: List<DatCheckRow>, state: DatUiState, journal: Path, scope: CoroutineScope, notify: (String) -> Unit) {
+    val plan = remember(results) { RenamePlanner.plan(results) }
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var undoCount by remember { mutableStateOf(FileRenamer.journalSize(journal)) }
+    Text("Gives each verified file the official name from your DAT. Only the file name changes: files stay in their folder, keep their extension, and nothing is ever overwritten or deleted. Playlists (.m3u) that mention a renamed file are not updated.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("${plan.renames.size} to rename · ${plan.alreadyCorrect} already correct · ${plan.skipped.size} skipped", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Button(enabled = plan.renames.isNotEmpty() && !busy, onClick = { confirm = true }) { Text("Rename ${plan.renames.size} files…") }
+        OutlinedButton(enabled = undoCount > 0 && !busy, onClick = {
+            busy = true
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { FileRenamer.undo(journal) } }
+                    .onSuccess { notify(if (it.failed.isEmpty()) "Undone: ${it.restored} files have their old names back." else "Restored ${it.restored} files. ${it.failed.size} could not be restored, for example: ${it.failed.first()}") ; state.results = null }
+                    .onFailure { notify("Could not undo: ${it.message}") }
+                undoCount = FileRenamer.journalSize(journal); busy = false
+            }
+        }) { Text("Undo last rename ($undoCount)") }
+    }
+    Surface(shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn {
+            items(plan.renames, key = { "r-" + it.from }) { step ->
+                Column(Modifier.fillMaxWidth().padding(12.dp, 6.dp)) {
+                    Text(step.from, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("→ " + step.to.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+            }
+            items(plan.skipped, key = { "s-" + it.path }) { skip ->
+                Column(Modifier.fillMaxWidth().padding(12.dp, 6.dp)) {
+                    Text("Skipped: ${skip.path}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    Text(skip.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Rename ${plan.renames.size} files?") },
+        text = { Text("This renames files in ${state.root}. No file is overwritten or deleted, and you can undo it from this page until the next rename.") },
+        confirmButton = {
+            Button(onClick = {
+                confirm = false; busy = true
+                val root = Path.of(state.root)
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { FileRenamer.apply(root, plan, journal, java.time.Instant.now().toString(), StopToken()) } }
+                        .onSuccess { notify("Renamed ${it.renamed} files." + if (it.failed.isEmpty()) "" else " ${it.failed.size} failed, for example: ${it.failed.first()}"); state.results = null }
+                        .onFailure { notify("Rename stopped: ${it.message}") }
+                    undoCount = FileRenamer.journalSize(journal); busy = false
+                }
+            }) { Text("Rename") }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    )
 }
