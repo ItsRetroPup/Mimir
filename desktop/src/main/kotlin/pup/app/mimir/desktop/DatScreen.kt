@@ -56,6 +56,9 @@ internal class DatUiState {
     var token by mutableStateOf<StopToken?>(null)
     var show by mutableStateOf<DatStatus?>(null)
     var oneGame by mutableStateOf(false)
+    var missingView by mutableStateOf(false)
+    /** True lists every missing release, false only titles you have no release of. */
+    var allReleases by mutableStateOf(false)
 }
 
 @Composable
@@ -115,13 +118,13 @@ internal fun DatScreen(state: DatUiState, datDirectory: Path, cache: HashCache, 
                 Text("${p.done} of ${p.total} files · ${p.fromCache} from the cache · ${p.current}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             } else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (results != null) DatResults(results, state, prefs, savePrefs)
+        if (results != null) DatResults(results, dats.map { it.catalogue }, state, prefs, savePrefs)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState, prefs: Preferences, savePrefs: (Preferences) -> Unit) {
+private fun ColumnScope.DatResults(results: List<DatCheckRow>, catalogues: List<DatCatalogue>, state: DatUiState, prefs: Preferences, savePrefs: (Preferences) -> Unit) {
     val counts = remember(results) { DatCheck.counts(results) }
     if (results.isEmpty()) { Text("No game files found in this folder."); return }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +133,12 @@ private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState
     }
     val shown = remember(results, state.show) { results.filter { state.show == null || it.status == state.show } }
     var oneGame by state::oneGame
-    FilterChip(oneGame, { oneGame = !oneGame }, label = { Text("One game per title") })
+    var missingView by state::missingView
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(oneGame, { oneGame = !oneGame; if (oneGame) missingView = false }, label = { Text("One game per title") })
+        FilterChip(missingView, { missingView = !missingView; if (missingView) oneGame = false }, label = { Text("What's missing") })
+    }
+    if (missingView) { MissingView(remember(results, catalogues) { DatCompleteness.compute(catalogues, results) }, state); return }
     if (oneGame) {
         var order by remember(prefs.regionOrder) { mutableStateOf(prefs.regionOrder) }
         val choices = remember(results, prefs.regionOrder) { OneGameOneRom.choose(results, OneGameOneRom.parseOrder(prefs.regionOrder)) }
@@ -164,6 +172,31 @@ private fun ColumnScope.DatResults(results: List<DatCheckRow>, state: DatUiState
                     Text(if (row.gameName != null) "${row.gameName} · ${row.system}" else row.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider()
+            }
+        }
+    }
+}
+
+/** Per DAT: how many of its games you have, and the ones you don't. Only reads the check results. */
+@Composable
+private fun ColumnScope.MissingView(completeness: List<CatalogueCompleteness>, state: DatUiState) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!state.allReleases, { state.allReleases = false }, label = { Text("Missing titles") })
+        FilterChip(state.allReleases, { state.allReleases = true }, label = { Text("Every missing release") })
+    }
+    Text("Counts single-file games only. Multi-file discs can't be checked yet and are listed as such. Games count only after you run Check library.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn {
+            completeness.forEach { c ->
+                val list = if (state.allReleases) c.missing else c.missingTitles
+                item(key = "head-${c.system}-${c.version}") {
+                    Column(Modifier.fillMaxWidth().padding(12.dp, 10.dp)) {
+                        Text(c.system, style = MaterialTheme.typography.titleSmall)
+                        Text("You have ${c.have} of ${c.checkable} (${c.percentHave}%)" + (if (c.uncheckable > 0) " · ${c.uncheckable} multi-file games not checked" else "") + " · ${list.size} ${if (state.allReleases) "releases" else "titles"} missing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                items(list, key = { "${c.system}-${c.version}-$it" }) { name -> Text(name, Modifier.fillMaxWidth().padding(24.dp, 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) }
+                item(key = "end-${c.system}-${c.version}") { HorizontalDivider() }
             }
         }
     }
