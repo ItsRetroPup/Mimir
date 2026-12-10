@@ -84,6 +84,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         val datState = remember { DatUiState() }
         val healthState = remember { HealthUiState() }
         val inspectorState = remember { InspectorUiState() }
+        val sdState = remember { SdSafeUiState() }
         val hashCache = remember { HashCache(storage.hashCachePath) }
         // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
         LaunchedEffect(prefs.romFolder) {
@@ -137,6 +138,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     HorizontalDivider()
                     NavigationDrawerItem(label = { Text("Library") }, selected = page == "library", onClick = { page = "library" }, icon = { Icon(Icons.Outlined.VideoLibrary, null) })
+                    NavigationDrawerItem(label = { Text("SD card names") }, selected = page == "sdnames", onClick = { page = "sdnames" }, icon = { Icon(Icons.Outlined.SdCard, null) })
                     NavigationDrawerItem(label = { Text("File inspector") }, selected = page == "inspector", onClick = { page = "inspector" }, icon = { Icon(Icons.Outlined.Search, null) })
                     NavigationDrawerItem(label = { Text("Health check") }, selected = page == "health", onClick = { page = "health" }, icon = { Icon(Icons.Outlined.HealthAndSafety, null) })
                     NavigationDrawerItem(label = { Text("DAT check") }, selected = page == "dats", onClick = { page = "dats" }, icon = { Icon(Icons.Outlined.VerifiedUser, null) })
@@ -164,6 +166,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                             toolStates.getValue(target).apply { input = folder; this.only = only; preview = null; selected = emptySet(); autoScan = true }
                             tool = target; page = "tool"
                         }
+                        "sdnames" -> SdSafeScreen(sdState, storage.renameJournalPath, scope, prefs.romFolder, ::notify)
                         "inspector" -> InspectorScreen(inspectorState, scope, ::notify)
                         "health" -> HealthScreen(healthState, scope, prefs.romFolder, ::notify)
                         "dats" -> DatScreen(datState, storage.datDirectory, storage.renameJournalPath, hashCache, scope, prefs, saveEverywhere, ::notify)
