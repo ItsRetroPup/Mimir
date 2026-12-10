@@ -82,6 +82,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         val hashState = remember { HashState() }
         val libraryState = remember { LibraryUiState() }
         val datState = remember { DatUiState() }
+        val healthState = remember { HealthUiState() }
         val hashCache = remember { HashCache(storage.hashCachePath) }
         // Start each tool in the ROM folder chosen in the wizard or Settings, unless the user already typed something.
         LaunchedEffect(prefs.romFolder) {
@@ -135,6 +136,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     }
                     HorizontalDivider()
                     NavigationDrawerItem(label = { Text("Library") }, selected = page == "library", onClick = { page = "library" }, icon = { Icon(Icons.Outlined.VideoLibrary, null) })
+                    NavigationDrawerItem(label = { Text("Health check") }, selected = page == "health", onClick = { page = "health" }, icon = { Icon(Icons.Outlined.HealthAndSafety, null) })
                     NavigationDrawerItem(label = { Text("DAT check") }, selected = page == "dats", onClick = { page = "dats" }, icon = { Icon(Icons.Outlined.VerifiedUser, null) })
                     NavigationDrawerItem(label = { Text("Hash report") }, selected = page == "hashes", onClick = { page = "hashes" }, icon = { Icon(Icons.Outlined.Tag, null) })
                     NavigationDrawerItem(label = { Text("Queue & history") }, selected = page == "queue", onClick = { page = "queue" }, icon = { Icon(Icons.Outlined.PlaylistPlay, null) },
@@ -160,6 +162,7 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                             toolStates.getValue(target).apply { input = folder; this.only = only; preview = null; selected = emptySet(); autoScan = true }
                             tool = target; page = "tool"
                         }
+                        "health" -> HealthScreen(healthState, scope, prefs.romFolder, ::notify)
                         "dats" -> DatScreen(datState, storage.datDirectory, storage.renameJournalPath, hashCache, scope, prefs, saveEverywhere, ::notify)
                         "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
