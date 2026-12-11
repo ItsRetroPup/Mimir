@@ -115,7 +115,7 @@ class LibraryScanner {
                 }
                 if (options.tool == DesktopTool.ChdMerge) {
                     // A sheet that already points at one file has nothing to merge, so it is left out quietly.
-                    if (!CueMerger.needsMerge(Files.readAllLines(path))) continue
+                    if (!CueMerger.needsMerge(TextFiles.decode(Files.readAllBytes(path)).lines())) continue
                 }
                 if (options.tool == DesktopTool.ChdUpgrade) {
                     val version = RandomAccessFile(path.toFile(), "r").use { ChdHeader.version(LocalImage(it), it.length()) }
@@ -223,7 +223,8 @@ class LibraryScanner {
 
 fun descriptorTracks(path: Path): List<Path> {
     require(Files.size(path) < 4 * 1024 * 1024) { "Disc descriptor is too large." }
-    val lines = Files.readAllLines(path)
+    // Old CUE sheets are often in a Windows encoding rather than UTF-8; TextFiles reads both.
+    val lines = TextFiles.decode(Files.readAllBytes(path)).lines()
     val names = if (path.toString().endsWith(".cue", true)) lines.mapNotNull { Regex("""(?i)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+""").find(it)?.let { m -> m.groupValues[1].ifEmpty { m.groupValues[2] } } }
     else lines.drop(1).filter { it.isNotBlank() }.map { line ->
         val m = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+\s*$""").find(line)

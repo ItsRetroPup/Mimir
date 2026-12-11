@@ -110,7 +110,7 @@ class ExecutionEngine(val runtime: ToolLocator, private val host: EngineHost, pr
         // The sheet names its files its own way (quotes, folders, capitals); match them to the real files by file name.
         fun pathFor(name: String): Path = requireNotNull(trackPaths.firstOrNull { it.fileName.toString().equals(name.replace('\\', '/').substringAfterLast('/'), true) }) { "Missing track: $name" }
         val name = source.fileName.toString().substringBeforeLast('.')
-        val merged = CueMerger.merge(Files.readAllLines(source), "$name.bin") { Files.size(pathFor(it)) }
+        val merged = CueMerger.merge(TextFiles.decode(Files.readAllBytes(source)).lines(), "$name.bin") { Files.size(pathFor(it)) }
         val workspace = store.createWorkspace(item.target)
         try {
             val folder = Files.createDirectory(workspace.resolve(target.fileName))

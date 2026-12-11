@@ -102,7 +102,12 @@ object FileRenamer {
             // Only capitals differ: on a case-insensitive disk the new name "exists" already, so go through a temporary name.
             val temp = source.resolveSibling(".mimir-rename-${System.nanoTime()}")
             Files.move(source, temp)
-            Files.move(temp, target)
+            try { Files.move(temp, target) }
+            catch (e: Exception) {
+                // Put the file back under its old name rather than leave it hidden under the temporary one.
+                runCatching { Files.move(temp, source) }.onFailure { e.addSuppressed(java.io.IOException("The file is at $temp", it)) }
+                throw e
+            }
         } else {
             require(!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) { "A file with the new name already exists." }
             Files.move(source, target)   // no REPLACE_EXISTING: never overwrites

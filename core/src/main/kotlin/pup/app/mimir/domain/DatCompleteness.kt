@@ -24,10 +24,10 @@ object DatCompleteness {
         val owned = results.filter { it.status == DatStatus.Verified && it.gameName != null }
         return catalogues.map { catalogue ->
             val ownedNames = owned.filter { it.system == catalogue.system }.map { it.gameName!! }.toSet()
-            val ownedTitles = ownedNames.map { ReleaseNames.parse(it).title.lowercase() }.toSet()
+            val ownedTitles = ownedNames.map { ReleaseNames.parse(it).key }.toSet()
             val checkable = catalogue.games.filter { it.roms.size == 1 }
             val missing = checkable.filter { it.name !in ownedNames }.map { it.name }.sortedBy { it.lowercase() }
-            val missingTitles = missing.map { ReleaseNames.parse(it).title }.distinct().filter { it.lowercase() !in ownedTitles }.sortedBy { it.lowercase() }
+            val missingTitles = missing.map { ReleaseNames.parse(it) }.filter { it.key !in ownedTitles }.distinctBy { it.key }.map { it.displayTitle }.sortedBy { it.lowercase() }
             CatalogueCompleteness(catalogue.system, catalogue.version, catalogue.games.size, catalogue.games.size - checkable.size, checkable.size - missing.size, missing, missingTitles)
         }
     }

@@ -24,12 +24,23 @@ object DatCheck {
     /** Not games at all (notes, pictures, saves, lists). They are left out of the results. */
     private val ignored = setOf("txt", "nfo", "jpg", "jpeg", "png", "gif", "xml", "dat", "json", "sav", "srm", "state", "sfv", "md5", "sha1", "db", "ini", "log", "pdf", "html", "csv", "sub", "ds_store")
 
-    fun check(rows: List<HashRow>, catalogues: List<DatCatalogue>): List<DatCheckRow> {
-        val matcher = DatMatcher(catalogues)
-        return rows.mapNotNull { row -> checkOne(row, matcher)?.copy(size = row.size) }.sortedBy { it.path.lowercase() }
+    /** True for files worth hashing: game files we can actually compare. Containers, disc descriptors and notes are skipped. */
+    fun needsHash(fileName: String): Boolean {
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        return !fileName.startsWith(".") && extension !in ignored && extension !in containers && extension !in descriptors
     }
 
-    private fun checkOne(row: HashRow, matcher: DatMatcher): DatCheckRow? {
+    /**
+     * [unhashed] are files that were deliberately not hashed (see [needsHash]); they are listed as "can't check yet".
+     * [headerless] gives a file's fingerprint without its header (or null), for dumps such as headered NES ROMs.
+     */
+    fun check(rows: List<HashRow>, catalogues: List<DatCatalogue>, unhashed: List<String> = emptyList(), headerless: (String) -> RomFingerprint? = { null }): List<DatCheckRow> {
+        val matcher = DatMatcher(catalogues)
+        val skipped = unhashed.map { HashRow(it, 0, "", "", "", "") }
+        return (rows + skipped).mapNotNull { row -> checkOne(row, matcher, headerless)?.copy(size = row.size) }.sortedBy { it.path.lowercase() }
+    }
+
+    private fun checkOne(row: HashRow, matcher: DatMatcher, headerless: (String) -> RomFingerprint?): DatCheckRow? {
         val name = row.path.substringAfterLast('/')
         val extension = name.substringAfterLast('.', "").lowercase()
         return when {
@@ -38,9 +49,12 @@ object DatCheck {
             extension in descriptors -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "A disc description. Whole-disc checks come in a later update.")
             else -> {
                 val fingerprint = RomFingerprint(row.size, row.crc32, row.md5, row.sha1, row.sha256)
-                val match = matcher.match(LibraryGame(row.path, listOf(row.path), listOf(LibraryContent(row.path, fingerprint))))
+                fun matchOf(print: RomFingerprint) = matcher.match(LibraryGame(row.path, listOf(row.path), listOf(LibraryContent(row.path, print))))
+                val match = matchOf(fingerprint)
+                val withoutHeader = if (match.matched == null) runCatching { headerless(row.path) }.getOrNull()?.let(::matchOf)?.takeIf { it.matched != null } else null
                 when {
                     match.matched != null -> DatCheckRow(row.path, DatStatus.Verified, match.matched.name, match.catalogue?.system, "Matches the official release.")
+                    withoutHeader != null -> DatCheckRow(row.path, DatStatus.Verified, withoutHeader.matched!!.name, withoutHeader.catalogue?.system, "Matches the official release once its header is ignored (the header is normal for this kind of dump).")
                     match.reason == "Ambiguous DAT match" -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "Matches more than one game in your DATs.")
                     extension in maybeTrack -> DatCheckRow(row.path, DatStatus.CannotCheck, null, null, "May be one track of a multi-track disc. Whole-disc checks come in a later update.")
                     else -> DatCheckRow(row.path, DatStatus.NotInDat, null, null, "No game in your DATs has these exact bytes. It may be modified, damaged, or from a system you have no DAT for.")

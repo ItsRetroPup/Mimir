@@ -85,7 +85,14 @@ internal fun DatScreen(state: DatUiState, datDirectory: Path, journal: Path, cac
         state.running = true; state.results = null; state.show = null; state.root = root.toString()
         val stop = StopToken(); state.token = stop
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { DatCheck.check(HashReport.scan(root, cache, stop) { state.progress = it }.files, dats.map { it.catalogue }) } }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    // Containers (CHD, RVZ, zip…) can't be matched yet, so they are listed but not hashed: that saves reading whole disc libraries.
+                    val skipped = mutableListOf<String>()
+                    val report = HashReport.scan(root, cache, stop, include = DatCheck::needsHash, skipped = skipped) { state.progress = it }
+                    DatCheck.check(report.files, dats.map { it.catalogue }, skipped) { relative -> RomHeaders.headerlessFingerprint(root.resolve(relative), stop) }
+                }
+            }
                 .onSuccess { state.results = it }
                 .onFailure { notify(if (it is WorkStopped) "Stopped. Hashes finished so far were kept in the cache." else it.message.orEmpty()) }
             state.running = false
