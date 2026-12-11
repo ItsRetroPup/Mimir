@@ -43,6 +43,19 @@ object ArchiveInputs {
     }
 
     /**
+     * True when the archive holds nothing but the one game we convert: the image itself, or a disc sheet with its
+     * track files. Only then may "delete originals" remove the archive. Anything else inside (covers, notes,
+     * saves, another game) means the archive is kept, because deleting it would lose those files.
+     */
+    fun holdsOnlyTheGame(entries: List<Entry>, extensions: Set<String>): Boolean {
+        val trackFiles = setOf("bin", "img", "raw", "sub")
+        val primary = runCatching { primary(entries, extensions) }.getOrNull() ?: return false
+        val primaryExt = primary.name.substringAfterLast('.', "").lowercase()
+        if (primaryExt !in setOf("cue", "gdi")) return entries.size == 1
+        return entries.all { it === primary || it.name.substringAfterLast('.', "").lowercase() in trackFiles }
+    }
+
+    /**
      * Unpacks every file of [archive] into [into] and returns the path of [primaryName] there. Entry names that
      * try to leave the folder (../, absolute paths) are refused, and the number of bytes written is counted
      * as it goes, so an archive that lies about its size can't fill the disk beyond [maxBytes].
