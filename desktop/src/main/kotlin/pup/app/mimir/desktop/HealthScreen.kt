@@ -36,7 +36,7 @@ internal object HealthScan {
         })
         val issues = LibraryHealth.check(sizes) { relative ->
             val file = root.resolve(relative)
-            runCatching { if (Files.size(file) <= MAX_TEXT_BYTES) Files.readString(file, Charsets.ISO_8859_1) else null }.getOrNull()
+            runCatching { if (Files.size(file) <= MAX_TEXT_BYTES) TextFiles.decode(Files.readAllBytes(file)) else null }.getOrNull()
         }
         return sizes.size to issues
     }

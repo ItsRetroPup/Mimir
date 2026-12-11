@@ -3,7 +3,12 @@ package pup.app.mimir.domain
 enum class ReleaseKind { Release, Unlicensed, Demo, Beta, Prototype }
 
 /** What a No-Intro or Redump game name says: "Super Game (USA, Europe) (Rev 1)" is the title "Super Game" in two regions, revision 1. */
-data class ReleaseInfo(val title: String, val regions: List<String>, val revision: Int, val kind: ReleaseKind)
+data class ReleaseInfo(val title: String, val regions: List<String>, val revision: Int, val kind: ReleaseKind, val disc: Int? = null) {
+    /** The title plus its disc number, so disc 1 and disc 2 of one game are never treated as copies of each other. */
+    val key: String get() = title.lowercase() + (disc?.let { "#disc$it" } ?: "")
+    /** The title as shown to people, with the disc number when there is one. */
+    val displayTitle: String get() = title + (disc?.let { " (Disc $it)" } ?: "")
+}
 
 object ReleaseNames {
     private val knownRegions = setOf(
@@ -25,7 +30,8 @@ object ReleaseNames {
             tags.any { it.startsWith("Unl", true) || it.startsWith("Pirate", true) } -> ReleaseKind.Unlicensed
             else -> ReleaseKind.Release
         }
-        return ReleaseInfo(title, regions, revision, kind)
+        val disc = tags.firstNotNullOfOrNull { Regex("^Disc (\\d+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        return ReleaseInfo(title, regions, revision, kind, disc)
     }
 }
 
@@ -46,15 +52,15 @@ object OneGameOneRom {
         val verified = results.filter { it.status == DatStatus.Verified && it.gameName != null }
         val order = regionOrder.map { it.lowercase() }
         fun rank(info: ReleaseInfo): Int = info.regions.minOfOrNull { r -> order.indexOf(r.lowercase()).let { if (it < 0) order.size else it } } ?: order.size
-        return verified.groupBy { (it.system ?: "") to ReleaseNames.parse(it.gameName!!).title.lowercase() }.values.flatMap { group ->
+        return verified.groupBy { (it.system ?: "") to ReleaseNames.parse(it.gameName!!).key }.values.flatMap { group ->
             val ranked = group.map { it to ReleaseNames.parse(it.gameName!!) }
                 .sortedWith(compareBy<Pair<DatCheckRow, ReleaseInfo>> { it.second.kind.ordinal }.thenBy { rank(it.second) }.thenByDescending { it.second.revision }.thenBy { it.first.path.lowercase() })
             val best = ranked.first()
             ranked.map { (row, info) ->
                 when {
-                    row === best.first -> OneRomChoice(row, info.title, true, null, if (group.size == 1) "Only copy" else "Best copy: ${describe(info)}")
-                    row.gameName == best.first.gameName -> OneRomChoice(row, info.title, false, best.first.path, "Identical copy of the one we keep")
-                    else -> OneRomChoice(row, info.title, false, best.first.path, "${describe(info)} is ranked below ${describe(best.second)}")
+                    row === best.first -> OneRomChoice(row, info.displayTitle, true, null, if (group.size == 1) "Only copy" else "Best copy: ${describe(info)}")
+                    row.gameName == best.first.gameName -> OneRomChoice(row, info.displayTitle, false, best.first.path, "Identical copy of the one we keep")
+                    else -> OneRomChoice(row, info.displayTitle, false, best.first.path, "${describe(info)} is ranked below ${describe(best.second)}")
                 }
             }
         }.sortedBy { it.row.path.lowercase() }

@@ -52,7 +52,7 @@ $rows
          * work folders (".mimir-…") are skipped. The cache is saved every so often and at the end, so
          * stopping a long scan still keeps what was finished.
          */
-        fun scan(root: Path, cache: HashCache, token: StopToken, now: Instant = Instant.now(), progress: (Progress) -> Unit = {}): HashReport {
+        fun scan(root: Path, cache: HashCache, token: StopToken, now: Instant = Instant.now(), include: (String) -> Boolean = { true }, skipped: MutableList<String>? = null, progress: (Progress) -> Unit = {}): HashReport {
             val paths = mutableListOf<Path>()
             Files.walkFileTree(root, object : java.nio.file.SimpleFileVisitor<Path>() {
                 override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): java.nio.file.FileVisitResult {
@@ -60,7 +60,9 @@ $rows
                     return if (dir != root && dir.fileName.toString().startsWith(".mimir-")) java.nio.file.FileVisitResult.SKIP_SUBTREE else java.nio.file.FileVisitResult.CONTINUE
                 }
                 override fun visitFile(file: Path, attrs: BasicFileAttributes): java.nio.file.FileVisitResult {
-                    token.check(); if (attrs.isRegularFile) paths.add(file); return java.nio.file.FileVisitResult.CONTINUE
+                    token.check()
+                    if (attrs.isRegularFile) { if (include(file.fileName.toString())) paths.add(file) else skipped?.add(root.relativize(file).toString().replace('\\', '/')) }
+                    return java.nio.file.FileVisitResult.CONTINUE
                 }
                 override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
             })
