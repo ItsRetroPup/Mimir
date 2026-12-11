@@ -80,7 +80,7 @@ class LibraryScanner {
             if (options.only != null && path.toString() !in options.only) continue
             var ext = path.fileName.toString().substringAfterLast('.', "").lowercase()
             // Disc images inside a .zip or .7z: look inside, and treat the image we find as the input.
-            var archiveEntry: String? = null; var unpackedBytes = 0L
+            var archiveEntry: String? = null; var unpackedBytes = 0L; var archiveHasOtherFiles = false
             if (options.tool in setOf(DesktopTool.Chd, DesktopTool.Rvz) && ArchiveInputs.isArchive(path.fileName.toString())) {
                 val wanted = if (options.tool == DesktopTool.Chd) ChdSystem.entries.flatMap { it.supportedExtensions }.toSet() else options.tool.converter!!.sourceExtensions
                 try {
@@ -88,6 +88,7 @@ class LibraryScanner {
                     val found = ArchiveInputs.primary(entries, wanted) ?: continue // an archive of something else: not ours, stay quiet
                     if (entries.any { it.size < 0 }) { notices += "Skipped ${path.fileName}: the archive does not record file sizes"; continue }
                     archiveEntry = found.name; ext = found.name.substringAfterLast('.', "").lowercase(); unpackedBytes = entries.sumOf { it.size }
+                    archiveHasOtherFiles = !ArchiveInputs.holdsOnlyTheGame(entries, wanted)
                 } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}"; continue }
             }
             val relative = root.relativize(path)
@@ -155,8 +156,8 @@ class LibraryScanner {
                 items += WorkItem(tool = options.tool, title = path.fileName.toString(), source = path.toString(), target = target.toString(),
                     stamps = inputs.associate { it.toString() to SafeFiles.stamp(it) }, tracks = tracks.map { it.toString() },
                     format = extension, nsz = options.nsz, discMode = system?.discType(options.ps2Mode)?.commandName ?: "createcd",
-                    deleteSource = options.deleteSource && !shared && options.tool != DesktopTool.ChdExtract && options.tool != DesktopTool.ChdMerge, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
-                    warnings = if (shared && options.deleteSource) listOf("Shared track files: originals will be kept.") else emptyList(),
+                    deleteSource = options.deleteSource && !shared && !archiveHasOtherFiles && options.tool != DesktopTool.ChdExtract && options.tool != DesktopTool.ChdMerge, targetStamp = if (options.tool != DesktopTool.Verify && Files.exists(target)) SafeFiles.stamp(target) else null,
+                    warnings = when { !options.deleteSource -> emptyList(); shared -> listOf("Shared track files: originals will be kept."); archiveHasOtherFiles -> listOf("The archive holds other files too, so it will be kept."); else -> emptyList() },
                     archiveEntry = archiveEntry, unpackedBytes = unpackedBytes)
             } catch (e: WorkStopped) { throw e } catch (e: Exception) { notices += "Skipped ${path.fileName}: ${e.message}" }
         }
