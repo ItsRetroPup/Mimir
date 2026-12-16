@@ -8,8 +8,8 @@ plugins {
     id("org.jetbrains.compose") version "1.9.1" apply false
 }
 
-// Desktop's packaging reads these two values; the Android app has its own versionName/versionCode.
+// Android and Desktop share one version, set in gradle.properties (mimirVersion).
 configure(subprojects.filter { it.name == "core" || it.name == "desktop" }) {
     group = "pup.app.mimir"
-    version = "0.1.0"
+    version = property("mimirVersion").toString()
 }

@@ -7,8 +7,10 @@ import java.time.Duration
 
 data class AvailableUpdate(val version: String, val notes: String, val url: String)
 object Updates {
-    const val VERSION = "0.1.0"
-    const val TAG_PREFIX = "desktop-v"
+    /** Shared with Android: Gradle writes `mimirVersion` into version.properties at build time. */
+    val VERSION: String = Updates::class.java.getResourceAsStream("/version.properties")
+        ?.use { java.util.Properties().apply { load(it) }.getProperty("version") } ?: "0.0.0"
+    const val TAG_PREFIX = "v"
     fun check(repository: String, skipped: String): AvailableUpdate? {
         require(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repository))
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()
@@ -17,19 +19,20 @@ object Updates {
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         if (response.statusCode() == 404) return null
         require(response.statusCode() == 200) { "Update check could not reach GitHub (${response.statusCode()})." }
-        // Android and Desktop releases share one repository, so "releases/latest" could be an Android
-        // release. Desktop releases are tagged "desktop-vX.Y.Z"; take the newest published one.
-        val release = Json.parseToJsonElement(response.body()).jsonArray.map { it.jsonObject }.firstOrNull {
-            it["draft"]?.jsonPrimitive?.boolean != true && it["prerelease"]?.jsonPrimitive?.boolean != true &&
-                it.getValue("tag_name").jsonPrimitive.content.startsWith(TAG_PREFIX)
-        } ?: return null
-        val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix(TAG_PREFIX)
-        if (version == skipped || !newer(version, VERSION)) return null
+        // One release (tag vX.Y.Z) holds the Android APK and every desktop installer. Older releases only
+        // have an APK, so take the newest published release that has an installer for this platform.
         val platform = RuntimeBundle.platform()
-        val asset = release["assets"]?.jsonArray?.firstOrNull {
+        fun installer(release: JsonObject) = release["assets"]?.jsonArray?.firstOrNull {
             val name = it.jsonObject["name"]?.jsonPrimitive?.content.orEmpty().lowercase()
             platform in name && (name.endsWith(".dmg") || name.endsWith(".msi") || name.endsWith(".tar.gz"))
         }?.jsonObject?.get("browser_download_url")?.jsonPrimitive?.content
+        val release = Json.parseToJsonElement(response.body()).jsonArray.map { it.jsonObject }.firstOrNull {
+            it["draft"]?.jsonPrimitive?.boolean != true && it["prerelease"]?.jsonPrimitive?.boolean != true &&
+                it.getValue("tag_name").jsonPrimitive.content.startsWith(TAG_PREFIX) && installer(it) != null
+        } ?: return null
+        val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix(TAG_PREFIX)
+        if (version == skipped || !newer(version, VERSION)) return null
+        val asset = installer(release)
         return AvailableUpdate(version, release["body"]?.jsonPrimitive?.content.orEmpty(), asset ?: release.getValue("html_url").jsonPrimitive.content)
     }
     internal fun newer(candidate: String, current: String): Boolean {

@@ -20,6 +20,11 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
     testImplementation("junit:junit:4.13.2")
 }
+// Writes the shared version into version.properties so the app can show it and compare it with releases.
+tasks.processResources {
+    inputs.property("version", project.version.toString())
+    filesMatching("version.properties") { expand("version" to project.version.toString()) }
+}
 compose.desktop {
     application {
         mainClass = "pup.app.mimir.desktop.MainKt"
@@ -34,10 +39,8 @@ compose.desktop {
             licenseFile.set(rootProject.file("LICENSE"))
             modules("java.desktop", "java.net.http", "java.management", "jdk.unsupported")
             macOS {
-                // Compose's macOS packager requires a positive major version.
-                packageVersion = project.version.toString().split('.').let { parts ->
-                    "${parts[0].toInt() + 1}.${parts[1]}.${parts[2]}"
-                }
+                // Compose's macOS packager requires a positive major version (1.5.0 is fine; 0.x.y would not be).
+                packageVersion = project.version.toString()
                 iconFile.set(project.file("icons/mimir.icns"))
                 bundleID = "pup.app.mimir.desktop"
                 signing {

@@ -1,19 +1,20 @@
 name: Release builds
-# Start a release by pushing a tag:
-#   v1.5.0          builds the Android APK        (keeps the tag style the Android updater already reads)
-#   desktop-v0.2.0  builds macOS, Windows and Linux installers
-# Either one creates a DRAFT GitHub release, so nothing is public until you press Publish.
+# Android and Desktop share one version (mimirVersion in gradle.properties). Start a release by pushing a tag
+# that matches it:
+#   v1.5.0   builds the Android APK plus the macOS, Windows and Linux installers
+# It creates ONE DRAFT GitHub release, so nothing is public until you press Publish.
 on:
   push:
-    tags: ['v*', 'desktop-v*']
+    tags: ['v*']
 permissions:
   contents: write
 jobs:
   android:
-    if: startsWith(github.ref_name, 'v')
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: Check the tag matches the version in gradle.properties
+        run: test "${GITHUB_REF_NAME}" = "v$(sed -n 's/^mimirVersion=//p' gradle.properties)"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -45,7 +46,6 @@ jobs:
           path: out/*.apk
   # Reuses the converter-runtime builds (chdman, dolphin-tool, azahar, Python) for each OS.
   runtimes:
-    if: startsWith(github.ref_name, 'desktop-v')
     uses: ./.github/workflows/backends.yml
   desktop:
     needs: runtimes
@@ -92,8 +92,7 @@ jobs:
           path: build/release/*
   publish:
     needs: [android, desktop]
-    # Run if at least one side ran and none failed (the other side is "skipped").
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    if: ${{ success() }}
     runs-on: ubuntu-22.04
     steps:
       # Patterns keep the big runtime tarballs (runtime-*, corresponding-source-*) out of the release;
@@ -114,6 +113,4 @@ jobs:
         run: |
           args=(--draft --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
                 --notes "Draft created by the release workflow. Edit the notes, then publish.")
-          # Desktop releases must not become "Latest": the Android updater reads releases/latest.
-          case "$GITHUB_REF_NAME" in desktop-v*) args+=(--latest=false);; esac
           gh release create "$GITHUB_REF_NAME" "${args[@]}" files/*
