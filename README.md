@@ -8,8 +8,8 @@
 
 # Mimir
 
-Mimir is an open source Android toolkit for retro handheld owners. It tidies, converts and shrinks
-your game library right on the device. File-changing workflows show you what will change before you confirm.
+Mimir is an open source toolkit for retro handheld owners, for **Android** and for **Windows, macOS and Linux**
+(see [Mimir Desktop](#mimir-desktop)). It tidies, converts and shrinks your game library. File-changing workflows show you what will change before you confirm.
 
 ## Video Guide
 <p align="center">
@@ -276,6 +276,52 @@ version** and **Download**. The APK is checked against GitHub's SHA-256 when pro
 app's signing key. Android's installer then opens and asks once to allow installs from Mimir.
 Debug builds don't check, since a release can't install over a debug-signed app.
 
+## Mimir Desktop
+
+Mimir Desktop is the same toolkit for a computer. It lives in `desktop/`, shares the `core/` module with the
+Android app, and is built from this same repository.
+
+| Tool | Input → output |
+| --- | --- |
+| Multi-disc Organizer | Multi-disc sets → ES-DE or generic M3U layouts |
+| RomZipper | Cartridge ROM → ZIP or 7z |
+| CHDMan | Supported CUE/GDI/ISO disc images → CHD |
+| Dolphin RVZ | GameCube/Wii ISO → RVZ |
+| Azahar ZCCI | Decrypted 3DS/CCI → ZCCI |
+| NSP → NSZ | Switch NSP → block-compressed NSZ |
+| NSZ → NSP | Switch NSZ → NSP |
+| Xbox XISO | Redump Xbox ISO → trimmed XISO |
+| ROM Patcher | Plain/zipped ROM + IPS/UPS/BPS → patched copy |
+
+Desktop also has library pages (Library, DAT check, Health check, Hash report, SD card names, File inspector).
+
+Select a tool and folder, scan, review source and destination paths, then confirm jobs for the shared queue.
+Originals are kept by default. Optional source deletion follows verification. Xbox outputs default to an
+`XISO` subfolder; source replacement in place is deliberately disabled. Patching always keeps its inputs.
+The queue processes one job at a time, continues while you browse other tools, and records outcomes and
+space savings. Interrupted work never restarts automatically. A failed organiser rollback leaves a recovery
+journal in the app data folder.
+
+Switch conversions require your own `prod.keys`; Mimir never supplies keys or game content. Imported keys stay in
+private app storage and are excluded from worker diagnostics. ROM processing runs locally; update checks contact
+GitHub and can be disabled.
+
+**Targets:** Windows x64, macOS Intel and Apple Silicon, Linux x64. Steam Deck support targets Desktop Mode with
+mouse and keyboard. Distribution is through GitHub Releases (tags starting `desktop-v`); no accounts or cloud
+services are required. Preview installers are unsigned, so macOS and Windows will warn about an unidentified
+publisher. Windows, Linux and Intel Mac packages are still being validated.
+
+**Running it from source:** needs JDK 17, Python 3.12+ for the build scripts, and network access the first time.
+
+```sh
+./gradlew :desktop:run
+```
+
+The organiser, archive tools, Xbox converter and patcher work without native converter bundles. Other tools show
+an availability message until their runtime bundle is prepared. Development mode uses `runtime/bundles/<platform>`;
+set `MIMIR_RUNTIME` to a bundle directory to override. See [Building and packaging](docs/BUILDING.md),
+[verification status](docs/VALIDATION.md) and [upstream provenance](docs/PROVENANCE.md).
+
 ## Open Source
 
 Mimir is an open source project, and suggestions are welcome. If there are tools or workflows you think would be useful for retro handheld owners, open an issue or suggest them through the project page.
@@ -285,11 +331,11 @@ https://github.com/ItsRetroPup/Mimir
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Converter components and libraries keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Development test build
 
-Initialise the pinned shared module with `git submodule update --init --recursive`.
 Run `./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`.
 The debug APK installs as **Mimir Test** (`pup.app.mimir.debug`), alongside the release app.
 Device tests use a debug-only DocumentsProvider and synthetic, non-game fixtures. The release APK

@@ -106,7 +106,7 @@ def main():
             tar.add(app_base / 'Mimir', arcname='Mimir')
     for source in source_dir.glob('*.tar.gz'):
         shutil.copy2(source, output / source.name)
-    shutil.copy2(ROOT / 'desktop/THIRD_PARTY_NOTICES.md', output)
+    shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', output)
     hashes = []
     for artifact in sorted(output.iterdir()):
         if artifact.is_file() and artifact.name != 'SHA256SUMS':
