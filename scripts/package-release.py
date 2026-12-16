@@ -15,7 +15,8 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('bundle', ROOT / 'scripts/bundle-runtime.py')
 bundle = importlib.util.module_from_spec(spec); spec.loader.exec_module(bundle)
-VERSION = '0.1.0'
+VERSION = next(line.split('=', 1)[1].strip() for line in (ROOT / 'gradle.properties').read_text().splitlines()
+                if line.startswith('mimirVersion='))  # one version for Android and Desktop
 
 
 def run(command, **kwargs):

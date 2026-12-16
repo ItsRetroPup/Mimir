@@ -307,7 +307,7 @@ private app storage and are excluded from worker diagnostics. ROM processing run
 GitHub and can be disabled.
 
 **Targets:** Windows x64, macOS Intel and Apple Silicon, Linux x64. Steam Deck support targets Desktop Mode with
-mouse and keyboard. Distribution is through GitHub Releases (tags starting `desktop-v`); no accounts or cloud
+mouse and keyboard. Distribution is through GitHub Releases (the same `vX.Y.Z` release as the Android APK; both apps share one version number); no accounts or cloud
 services are required. Preview installers are unsigned, so macOS and Windows will warn about an unidentified
 publisher. Windows, Linux and Intel Mac packages are still being validated.
 

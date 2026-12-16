@@ -59,7 +59,7 @@ For unsigned local inspection use `--preview`. Stable candidates require:
 - Windows: a code-signing certificate in the user's certificate store, `MIMIR_WINDOWS_CERT_SHA1`, `MIMIR_TIMESTAMP_URL`, and `signtool` on PATH. Install WiX 3 for MSI packaging.
 - Linux: Debian packaging prerequisites, including `fakeroot`.
 
-App version 0.1.0 maps to macOS package version 1.1.0 because the pinned Compose packager requires a positive major version; the mapping adds one to the application major version for macOS package metadata.
+The version comes from `mimirVersion` in `gradle.properties`; Android and Desktop share it. The pinned Compose packager requires a positive major version on macOS, so the version must stay at 1.0.0 or higher.
 
 The macOS script signs nested Mach-O files, regenerates runtime hashes after signing, seals the app, creates a DMG, submits it for notarization, and staples the accepted ticket. Do not additionally enable Gradle signing when using this script; it manages the signing order itself. Windows signs and verifies the MSI. Linux emits a DEB and an application tar archive for Steam Deck and other distributions.
 
