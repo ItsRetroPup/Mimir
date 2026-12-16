@@ -53,8 +53,8 @@ def main():
             # On Windows run from an MSYS2 MINGW64 environment with make/gcc/SDL2 installed.
             project = 'gmake-osx-clang' if platform.system() == 'Darwin' else 'gmake-mingw64-gcc' if suffix else 'gmake-linux'
             makefile = f'build/projects/sdl/mame/{project}/Makefile'
-            run(['make', f'-j{args.jobs}', 'generate', 'TOOLS=1', 'OSD=sdl', 'USE_LIBSDL=1'], source)
-            run(['make', 'TOOLS=1', 'OSD=sdl', 'USE_LIBSDL=1', 'REGENIE=1', 'NOWERROR=1', makefile], source)
+            run(['make', f'-j{args.jobs}', 'generate', 'TOOLS=1', 'OSD=sdl', 'USE_LIBSDL=1', 'USE_QTDEBUG=0'], source)
+            run(['make', 'TOOLS=1', 'OSD=sdl', 'USE_LIBSDL=1', 'USE_QTDEBUG=0', 'REGENIE=1', 'NOWERROR=1', makefile], source)
             link_flags = ['LDFLAGS=-Wl,-dead_strip_dylibs'] if platform.system() == 'Darwin' else []
             run(['make', f'-j{args.jobs}', '-C', str(Path(makefile).parent), 'config=release64'] + link_flags + ['chdman'], source)
             binary = source / ('chdman' + suffix)
