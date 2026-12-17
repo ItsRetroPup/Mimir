@@ -70,7 +70,8 @@ def main():
                 if platform.system() == 'Windows':
                     # Dolphin's bundled liblzma compiles tuklib_mbstr_width.c, which calls wcwidth(); MinGW has no
                     # wcwidth and GCC 14 makes that an error. The library never calls this file, so it is not linked.
-                    flags += ['-DCMAKE_C_FLAGS=-Wno-error=implicit-function-declaration']
+                    # Dolphin's bundled libusb only builds with Visual Studio on Windows, so use MSYS2's libusb.
+                    flags += ['-DCMAKE_C_FLAGS=-Wno-error=implicit-function-declaration', '-DUSE_SYSTEM_LIBUSB=ON']
                 target = 'dolphin-tool'
             else:
                 for patch in [ROOT / 'docs/upstream/azahar-compression-cli.patch', ROOT / 'docs/azahar-desktop-cli.patch']:
