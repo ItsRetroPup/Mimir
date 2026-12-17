@@ -25,6 +25,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      # Set up Gradle before build-native.py clones the emulator sources: setup-gradle checks every
+      # gradle-wrapper.jar in the workspace, and their vendored SDL android-project jars are not on its list.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Linux prerequisites
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build libsdl2-dev libudev-dev libevdev-dev libasound2-dev libpulse-dev libvulkan-dev libgl1-mesa-dev libxi-dev libxrandr-dev libxext-dev libx11-dev libcurl4-openssl-dev libssl-dev libusb-1.0-0-dev patchelf
@@ -36,7 +43,7 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
+          install: git make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
       - name: Build native converters (Unix)
         if: runner.os != 'Windows'
         run: python scripts/build-native.py
@@ -52,11 +59,6 @@ jobs:
         run: python scripts/bundle-runtime.py
       - name: Validate executable availability
         run: python scripts/check-runtime.py --smoke
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
       - name: Test bundled converter round trips
         shell: bash
         env:
