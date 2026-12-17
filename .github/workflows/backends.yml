@@ -34,7 +34,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Linux prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build libsdl2-dev libudev-dev libevdev-dev libasound2-dev libpulse-dev libvulkan-dev libgl1-mesa-dev libxi-dev libxrandr-dev libxext-dev libx11-dev libcurl4-openssl-dev libssl-dev libusb-1.0-0-dev patchelf
+        # Dolphin needs GCC 12+, and Ubuntu 22.04 defaults to GCC 11. Use GCC 12 for every native build that follows.
+        run: |
+          sudo apt-get update && sudo apt-get install -y gcc-12 g++-12 build-essential cmake ninja-build libsdl2-dev libudev-dev libevdev-dev libasound2-dev libpulse-dev libvulkan-dev libgl1-mesa-dev libxi-dev libxrandr-dev libxext-dev libx11-dev libcurl4-openssl-dev libssl-dev libusb-1.0-0-dev patchelf
+          echo "CC=gcc-12" >> "$GITHUB_ENV"
+          echo "CXX=g++-12" >> "$GITHUB_ENV"
       - name: macOS prerequisites
         if: runner.os == 'macOS'
         run: brew install cmake ninja sdl2 pkg-config dylibbundler
