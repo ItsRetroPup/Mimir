@@ -47,7 +47,20 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: git make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf mingw-w64-x86_64-libusb
+          install: git make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
+      # MSYS2's MINGW64 repository no longer ships libusb, and Dolphin's bundled copy only builds with
+      # Visual Studio. So build libusb from its official release tarball (pinned by checksum) into /mingw64.
+      - name: Build libusb (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          curl -sSL -o libusb.tar.bz2 https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
+          echo "fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf  libusb.tar.bz2" | sha256sum -c -
+          tar -xjf libusb.tar.bz2
+          cd libusb-1.0.30
+          ./configure --prefix=/mingw64 --disable-static
+          make -j4
+          make install
       - name: Build native converters (Unix)
         if: runner.os != 'Windows'
         run: python scripts/build-native.py
