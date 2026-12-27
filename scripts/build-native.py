@@ -34,6 +34,23 @@ def checkout(name, base, resume=False):
     return source
 
 
+def patch_dolphin_for_mingw(source):
+    """Dolphin officially supports only Visual Studio on Windows. These small source edits let MinGW compile it.
+    Each edit checks that its target text exists, so a Dolphin update that changes it fails loudly."""
+    def edit(relative, old, new):
+        path = source / relative
+        text = path.read_text(encoding='utf-8')
+        if new in text:
+            return
+        if old not in text:
+            raise SystemExit(f'Dolphin MinGW patch: {old!r} not found in {relative}')
+        path.write_text(text.replace(old, new, 1), encoding='utf-8')
+    # Dolphin builds with -fno-exceptions on GCC, but the bundled "watcher" library uses try/catch.
+    edit('CMakeLists.txt', 'check_and_add_flag(NO_EXCEPTIONS -fno-exceptions)', '# MinGW: exceptions stay on (Mimir patch)')
+    # _SH_DENYNO lives in <share.h>, which MSVC pulls in implicitly but MinGW does not.
+    edit('Source/Core/Common/FileUtil.cpp', '#include <io.h>\n', '#include <io.h>\n#include <share.h>\n')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--resume', action='store_true', help='Reuse an existing pinned source checkout and incremental build')
@@ -72,6 +89,7 @@ def main():
                     # wcwidth and GCC 14 makes that an error. The library never calls this file, so it is not linked.
                     # Dolphin's bundled libusb only builds with Visual Studio on Windows, so use MSYS2's libusb.
                     flags += ['-DCMAKE_C_FLAGS=-Wno-error=implicit-function-declaration', '-DUSE_SYSTEM_LIBUSB=ON']
+                    patch_dolphin_for_mingw(source)
                 target = 'dolphin-tool'
             else:
                 for patch in [ROOT / 'docs/upstream/azahar-compression-cli.patch', ROOT / 'docs/azahar-desktop-cli.patch']:
@@ -84,7 +102,9 @@ def main():
                           '-DCITRA_WARNINGS_AS_ERRORS=OFF']
                 target = 'azahar-compress'
             run(['cmake', '-S', source, '-B', build, '-G', 'Ninja'] + flags, ROOT)
-            run(['cmake', '--build', build, '--target', target, '-j', args.jobs], ROOT)
+            # Windows: keep going after a failure (-k 0) so one CI run lists every compile error, not just the first.
+            keep_going = ['--', '-k', '0'] if platform.system() == 'Windows' else []
+            run(['cmake', '--build', build, '--target', target, '-j', args.jobs] + keep_going, ROOT)
             executable_name = 'DolphinTool.exe' if name == 'dolphin' and suffix else target + suffix
             binaries = [p for p in build.rglob(executable_name) if p.is_file()]
             if len(binaries) != 1:
