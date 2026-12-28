@@ -59,7 +59,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: python scripts/build-native.py
-      - name: Collect non-system shared libraries
+      - name: Collect non-system shared libraries (Unix)
+        if: runner.os != 'Windows'
+        run: python scripts/collect-libraries.py build/native
+      # Must run inside MSYS2: the runner has other MinGW copies on its normal PATH, and a libstdc++ DLL from
+      # one of those does not match the compiler that built the tools, so they would not start.
+      - name: Collect non-system shared libraries (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
         run: python scripts/collect-libraries.py build/native
       - name: Assemble Python and runtime manifest
         env:

@@ -29,7 +29,7 @@ for name in bundle.tools_for(target):
     assert binary.is_file()
     # Help exit codes vary; execution and a non-empty help response are required.
     result = subprocess.run([str(binary), '--help'], capture_output=True, timeout=30)
-    assert result.returncode >= 0 and result.stdout + result.stderr, f'{name} could not start'
+    assert result.returncode >= 0 and result.stdout + result.stderr, f'{name} could not start (exit code {result.returncode:#x})'
 python = root / ('python/python.exe' if suffix else 'python/bin/python3')
 subprocess.run([str(python), '-I', '-B', '-c', 'import nsz, zstandard, Crypto; from nsz.BlockCompressor import blockCompress'], check=True)
 print(f'{target}: manifest, native executable startup, and Python imports passed. Conversion fixtures still required before release.')

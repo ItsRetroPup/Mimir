@@ -59,6 +59,10 @@ elif system == 'Windows':
             if found and 'windows/system32' not in str(found).replace('\\', '/').lower():
                 target = folder / name
                 if not target.exists():
+                    print(f'{binary.name} needs {name}: {found}')
                     shutil.copy2(found, target); pending.append(target)
+            elif not found:
+                # Normal for Windows' own virtual DLLs (api-ms-win-*); anything else here is a missing library.
+                print(f'{binary.name} needs {name}: not found')
 else:
     raise SystemExit(f'Unsupported OS: {system}')
