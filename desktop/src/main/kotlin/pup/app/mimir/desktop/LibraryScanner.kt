@@ -225,12 +225,7 @@ class LibraryScanner {
 fun descriptorTracks(path: Path): List<Path> {
     require(Files.size(path) < 4 * 1024 * 1024) { "Disc descriptor is too large." }
     // Old CUE sheets are often in a Windows encoding rather than UTF-8; TextFiles reads both.
-    val lines = TextFiles.decode(Files.readAllBytes(path)).lines()
-    val names = if (path.toString().endsWith(".cue", true)) lines.mapNotNull { Regex("""(?i)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+""").find(it)?.let { m -> m.groupValues[1].ifEmpty { m.groupValues[2] } } }
-    else lines.drop(1).filter { it.isNotBlank() }.map { line ->
-        val m = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+\s*$""").find(line)
-        requireNotNull(m) { "Malformed GDI descriptor." }; m.groupValues[1].ifEmpty { m.groupValues[2] }
-    }
+    val names = DiscDescriptors.trackNames(path.fileName.toString(), TextFiles.decode(Files.readAllBytes(path)))
     require(names.isNotEmpty()) { "No track files found in descriptor." }
     return names.map { name ->
         val track = SafeFiles.inside(path.parent, name.replace('\\', '/'))

@@ -41,7 +41,7 @@ class StagedCopyTest {
     fun sliceMapsAStepOntoItsPartOfTheBar() {
         val reported = mutableListOf<Float>()
         val wholeBar: (Float) -> Unit = { reported.add(it) }
-        val converter = wholeBar.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED)
+        val converter = wholeBar.slice(ConversionPhases.STAGED, ConversionPhases.VERIFIED)
 
         converter(0f)
         converter(0.5f)

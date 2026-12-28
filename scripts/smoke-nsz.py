@@ -95,7 +95,7 @@ if __name__ == '__main__':
                 print(f'  ok: nsz verify accepts the {label}')
             except RuntimeError as error:
                 print(f'  note: nsz verify rejects the {label} (synthetic fixtures only): {str(error).splitlines()[-1][:120]}')
-    print('NSP → NSZ → NSP worker smoke passed with synthetic data and dummy keys.')
+    print('NSP to NSZ to NSP worker smoke passed with synthetic data and dummy keys.')
 
 
 if __name__ == '__main__':
