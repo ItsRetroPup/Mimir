@@ -104,3 +104,12 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
         }
     }
 }
+
+// The Vita and PS4 title lists live with the Android app. Desktop copies them at build time (into the jar's
+// "shortcuts" folder) so there is one copy of each list to keep up to date.
+val sharedShortcutData = tasks.register<Copy>("sharedShortcutData") {
+    from(rootProject.file("app/src/main/assets")) { include("vita_shortcuts.tsv", "ps4_titles.csv") }
+    into(layout.buildDirectory.dir("generated/shortcuts/shortcuts"))
+}
+sourceSets.main { resources.srcDir(layout.buildDirectory.dir("generated/shortcuts")) }
+tasks.processResources { dependsOn(sharedShortcutData) }

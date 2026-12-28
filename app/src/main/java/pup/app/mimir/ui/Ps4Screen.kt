@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pup.app.mimir.domain.Ps4Catalog
+import pup.app.mimir.domain.Ps4Shortcuts
 import pup.app.mimir.domain.Ps4Title
 
 internal data class Ps4State(
@@ -56,7 +57,7 @@ internal class Ps4ViewModel(application: Application) : AndroidViewModel(applica
         val root = requireNotNull(DocumentFile.fromTreeUri(context, uri))
         val existing = root.listFiles().filter { it.name?.endsWith(".dpt", true) == true }.mapNotNull { file ->
             val contents = runCatching { context.contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
-            val id = contents?.let { Regex("^\\s*\\[ps4_game_id]\\s*(CUSA[0-9]{5})\\s*$").matchEntire(it)?.groupValues?.get(1) }
+            val id = contents?.let(Ps4Shortcuts::idFromShortcut)
             id?.let { it to file.uri }
         }.toMap()
         state.update { it.copy(folder = uri, folderName = root.name ?: "Shortcut folder", existing = existing) }

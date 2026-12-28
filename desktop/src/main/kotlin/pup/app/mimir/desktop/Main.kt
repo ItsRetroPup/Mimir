@@ -80,6 +80,8 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
         val toolStates = remember { DesktopTool.entries.associateWith { ToolState() } }
         var page by remember { mutableStateOf("tool") }
         val hashState = remember { HashState() }
+        val vitaState = remember { ShortcutState(ShortcutKind.Vita) }
+        val ps4State = remember { ShortcutState(ShortcutKind.Ps4) }
         val libraryState = remember { LibraryUiState() }
         val datState = remember { DatUiState() }
         val healthState = remember { HealthUiState() }
@@ -143,6 +145,8 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                     NavigationDrawerItem(label = { Text("Health check") }, selected = page == "health", onClick = { page = "health" }, icon = { Icon(Icons.Outlined.HealthAndSafety, null) })
                     NavigationDrawerItem(label = { Text("DAT check") }, selected = page == "dats", onClick = { page = "dats" }, icon = { Icon(Icons.Outlined.VerifiedUser, null) })
                     NavigationDrawerItem(label = { Text("Hash report") }, selected = page == "hashes", onClick = { page = "hashes" }, icon = { Icon(Icons.Outlined.Tag, null) })
+                    NavigationDrawerItem(label = { Text("Vita shortcuts") }, selected = page == "vita", onClick = { page = "vita" }, icon = { Icon(Icons.Outlined.SportsEsports, null) })
+                    NavigationDrawerItem(label = { Text("PS4 shortcuts") }, selected = page == "ps4", onClick = { page = "ps4" }, icon = { Icon(Icons.Outlined.SportsEsports, null) })
                     NavigationDrawerItem(label = { Text("Queue & history") }, selected = page == "queue", onClick = { page = "queue" }, icon = { Icon(Icons.Outlined.PlaylistPlay, null) },
                         badge = { Text(jobs.count { it.status in setOf(JobStatus.Queued, JobStatus.Running) }.toString()) })
                     NavigationDrawerItem(label = { Text("Settings & licenses") }, selected = page == "settings", onClick = { page = "settings" }, icon = { Icon(Icons.Outlined.Settings, null) })
@@ -170,6 +174,8 @@ private fun MimirApp(storage: AppStorage, runtime: RuntimeBundle, queue: WorkQue
                         "inspector" -> InspectorScreen(inspectorState, scope, ::notify)
                         "health" -> HealthScreen(healthState, scope, prefs.romFolder, ::notify)
                         "dats" -> DatScreen(datState, storage.datDirectory, storage.renameJournalPath, hashCache, scope, prefs, saveEverywhere, ::notify)
+                        "vita" -> ShortcutScreen(vitaState, scope, prefs.romFolder, ::notify)
+                        "ps4" -> ShortcutScreen(ps4State, scope, prefs.romFolder, ::notify)
                         "hashes" -> HashScreen(hashState, hashCache, scope, prefs.romFolder, ::notify)
                         "settings" -> SettingsScreen(storage, runtime, prefs, saveEverywhere, ::notify)
                         else -> Column(Modifier.fillMaxSize()) {
