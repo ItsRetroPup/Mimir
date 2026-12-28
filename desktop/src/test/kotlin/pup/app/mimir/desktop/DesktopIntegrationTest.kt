@@ -404,6 +404,7 @@ class DesktopIntegrationTest {
     @Test fun bundledDolphinRoundTripsSyntheticGameCubeImage() {
         val bundle = System.getenv("MIMIR_TEST_RUNTIME")
         org.junit.Assume.assumeTrue("Set MIMIR_TEST_RUNTIME to enable bundled converters", bundle != null)
+        org.junit.Assume.assumeTrue("This bundle has no dolphin-tool (Windows)", Files.isRegularFile(RuntimeBundle(Path.of(bundle!!)).executable("dolphin-tool")))
         val root = dir(); val bytes = ByteArray(1024 * 1024)
         "MIMIR0".toByteArray().copyInto(bytes)
         byteArrayOf(0xC2.toByte(), 0x33, 0x9F.toByte(), 0x3D).copyInto(bytes, 0x1C)

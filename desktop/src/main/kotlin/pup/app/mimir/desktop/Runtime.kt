@@ -37,6 +37,9 @@ class RuntimeBundle(root: Path = defaultRoot()) : ToolLocator {
         else -> emptyList()
     }
     override fun availability(tool: DesktopTool): String? {
+        if ((tool == DesktopTool.Rvz || tool == DesktopTool.RvzRestore) && platform().startsWith("windows")) {
+            return "${tool.title} isn't available in the Windows version of Mimir yet."
+        }
         val missing = required(tool).filterNot { Files.isRegularFile(it) }
         return if (missing.isEmpty()) null else "${tool.title} can't run: part of it is missing from this copy of Mimir. Reinstall Mimir, or download the latest version."
     }

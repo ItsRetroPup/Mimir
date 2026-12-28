@@ -24,7 +24,7 @@ for relative, expected in manifest['files'].items():
     assert path.resolve().is_relative_to(root.resolve())
     assert not path.is_symlink() and bundle.sha(path) == expected, relative
 suffix = '.exe' if target.startswith('windows') else ''
-for name in ('chdman', 'dolphin-tool', 'azahar-compress'):
+for name in bundle.tools_for(target):
     binary = root / 'bin' / (name + suffix)
     assert binary.is_file()
     # Help exit codes vary; execution and a non-empty help response are required.

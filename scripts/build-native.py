@@ -45,7 +45,12 @@ def main():
     base.mkdir(parents=True, exist_ok=True)
     output = args.output.resolve(); output.mkdir(parents=True, exist_ok=True)
     suffix = '.exe' if platform.system() == 'Windows' else ''
-    for name in ([args.only] if args.only else ['chdman', 'dolphin', 'azahar']):
+    # Dolphin only supports Visual Studio on Windows (MinGW fails in dozens of files), so the Windows runtime has no
+    # dolphin-tool and Dolphin RVZ shows as unavailable there. See tools_for() in bundle-runtime.py.
+    names = ['chdman', 'azahar'] if suffix else ['chdman', 'dolphin', 'azahar']
+    if args.only and args.only not in names:
+        raise SystemExit(f'{args.only} is not built on this platform')
+    for name in ([args.only] if args.only else names):
         source = checkout(name, base, args.resume)
         build = ROOT / 'build/native-build' / name
         build.mkdir(parents=True, exist_ok=True)
@@ -67,11 +72,6 @@ def main():
                           '-DUSE_MGBA=OFF', '-DUSE_RETRO_ACHIEVEMENTS=OFF', '-DENABLE_CUBEB=OFF']
                 if platform.system() == 'Darwin':
                     flags += ['-DHAVE_PIPE2=OFF']
-                if platform.system() == 'Windows':
-                    # Dolphin's bundled liblzma compiles tuklib_mbstr_width.c, which calls wcwidth(); MinGW has no
-                    # wcwidth and GCC 14 makes that an error. The library never calls this file, so it is not linked.
-                    # Dolphin's bundled libusb only builds with Visual Studio on Windows, so use MSYS2's libusb.
-                    flags += ['-DCMAKE_C_FLAGS=-Wno-error=implicit-function-declaration', '-DUSE_SYSTEM_LIBUSB=ON']
                 target = 'dolphin-tool'
             else:
                 for patch in [ROOT / 'docs/upstream/azahar-compression-cli.patch', ROOT / 'docs/azahar-desktop-cli.patch']:

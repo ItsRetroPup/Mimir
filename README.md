@@ -309,7 +309,7 @@ GitHub and can be disabled.
 **Targets:** Windows x64, macOS Intel and Apple Silicon, Linux x64. Steam Deck support targets Desktop Mode with
 mouse and keyboard. Distribution is through GitHub Releases (the same `vX.Y.Z` release as the Android APK; both apps share one version number); no accounts or cloud
 services are required. Preview installers are unsigned, so macOS and Windows will warn about an unidentified
-publisher. Windows, Linux and Intel Mac packages are still being validated.
+publisher. Windows, Linux and Intel Mac packages are still being validated. The Windows version does not include Dolphin RVZ yet (Dolphin needs a Visual Studio build there); the tool shows as unavailable.
 
 **Running it from source:** needs JDK 17, Python 3.12+ for the build scripts, and network access the first time.
 
