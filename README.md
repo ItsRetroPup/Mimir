@@ -300,6 +300,8 @@ Android app, and is built from this same repository.
 | ROM Patcher | Plain/zipped ROM + IPS/UPS/BPS → patched copy |
 
 Desktop also has library pages (Library, DAT check, Health check, Hash report, SD card names, File inspector).
+It also has **Vita shortcuts** and **PS4 shortcuts**: search the built-in title lists (the same ones Android uses) and
+save `.psvita` or `.dpt` shortcuts into the folder your frontend reads. Existing files are never overwritten.
 
 Select a tool and folder, scan, review source and destination paths, then confirm jobs for the shared queue.
 Originals are kept by default. Optional source deletion follows verification. Xbox outputs default to an

@@ -18,6 +18,7 @@ import pup.app.mimir.domain.ThreeDsRom
 import pup.app.mimir.domain.ThreeDsRomState
 import pup.app.mimir.domain.ParamSfoParser
 import pup.app.mimir.domain.VitaApp
+import pup.app.mimir.domain.VitaCatalog
 import pup.app.mimir.domain.VitaShortcutFormat
 
 class RomTreeRepository(private val context: Context) {
@@ -73,20 +74,7 @@ class RomTreeRepository(private val context: Context) {
     }.getOrNull()
 
     fun loadVitaShortcutCatalog(): List<VitaApp> =
-        context.assets.open("vita_shortcuts.tsv").bufferedReader().useLines { lines ->
-            lines.mapNotNull { line ->
-                val parts = line.split('\t', limit = 2)
-                if (parts.size != 2) return@mapNotNull null
-                val title = parts[0].trim()
-                val appId = parts[1].trim()
-                if (title.isEmpty() || appId.isEmpty()) return@mapNotNull null
-                VitaApp(
-                    titleId = appId,
-                    title = title,
-                    sourcePath = "shortcut-db",
-                )
-            }.toList()
-        }
+        VitaCatalog.parse(context.assets.open("vita_shortcuts.tsv").bufferedReader().use { it.readText() })
 
     fun scanTree(
         rootUri: Uri,
