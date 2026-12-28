@@ -83,9 +83,10 @@ def main():
                           '-DENABLE_WEB_SERVICE=OFF', '-DENABLE_SCRIPTING=OFF', '-DENABLE_OPENGL=OFF', '-DENABLE_VULKAN=OFF',
                           '-DCITRA_WARNINGS_AS_ERRORS=OFF']
                 if platform.system() == 'Windows':
-                    # Azahar's networking code reads the Windows certificate store (CertOpenSystemStoreW, in crypt32).
+                    # Azahar calls Windows APIs that MinGW does not link by default: certificate store (crypt32), COM (ole32),
+                    # known-folder IDs (uuid), shell folders (shell32).
                     # MinGW needs the library named explicitly, and at the END of the link line.
-                    flags += ['-DCMAKE_CXX_STANDARD_LIBRARIES=-lcrypt32']
+                    flags += ['-DCMAKE_CXX_STANDARD_LIBRARIES=-lcrypt32 -lole32 -luuid -lshell32']
                 target = 'azahar-compress'
             run(['cmake', '-S', source, '-B', build, '-G', 'Ninja'] + flags, ROOT)
             run(['cmake', '--build', build, '--target', target, '-j', args.jobs], ROOT)
