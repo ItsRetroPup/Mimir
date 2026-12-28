@@ -87,6 +87,9 @@ def main():
                     # known-folder IDs (uuid), shell folders (shell32).
                     # MinGW needs the library named explicitly, and at the END of the link line.
                     flags += ['-DCMAKE_CXX_STANDARD_LIBRARIES=-lcrypt32 -lole32 -luuid -lshell32']
+                    # With link-time optimisation, MinGW's linker drops duplicate Crypto++ code that other parts still
+                    # need ("defined in discarded section"). Building without LTO avoids it.
+                    flags += ['-DENABLE_LTO=OFF', '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF']
                 target = 'azahar-compress'
             run(['cmake', '-S', source, '-B', build, '-G', 'Ninja'] + flags, ROOT)
             run(['cmake', '--build', build, '--target', target, '-j', args.jobs], ROOT)
