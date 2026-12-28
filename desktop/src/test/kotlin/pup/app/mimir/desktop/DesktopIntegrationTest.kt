@@ -437,5 +437,7 @@ class DesktopIntegrationTest {
     }
     @Test fun updatesCompareVersionsNumerically() {
         assertTrue(Updates.newer("0.10.0", "0.9.0")); assertFalse(Updates.newer("0.1.0", "0.1.0")); assertFalse(Updates.newer("0.2.0-beta", "0.1.0"))
+        assertTrue(Updates.isInstaller("Mimir-1.5.0-linux-x64.tar.gz", "linux-x64"))
+        assertFalse(Updates.isInstaller("source-linux-x64-chdman-ecf0add.tar.gz", "linux-x64"))
     }
 }

@@ -50,7 +50,9 @@ def main():
             require_env('MIMIR_WINDOWS_CERT_SHA1', 'MIMIR_TIMESTAMP_URL')
     source_dir = ROOT / 'build/corresponding-source'
     if not args.preview:
-        missing = [name for name in ('chdman', 'dolphin', 'azahar') if not
+        # Only the tools this platform ships: Windows has no DolphinTool yet, so it has no Dolphin source either.
+        lock_names = {'chdman': 'chdman', 'dolphin-tool': 'dolphin', 'azahar-compress': 'azahar'}
+        missing = [name for name in (lock_names[tool] for tool in bundle.tools_for(target)) if not
                    (source_dir / f'{name}-{bundle.LOCK[name]["revision"]}.tar.gz').is_file()]
         if missing:
             raise SystemExit('Missing corresponding-source archives: ' + ', '.join(missing))
@@ -105,14 +107,18 @@ def main():
             shutil.copy2(source, output / f'Mimir-{VERSION}-{target}.deb')
         with tarfile.open(output / f'Mimir-{VERSION}-{target}.tar.gz', 'w:gz') as tar:
             tar.add(app_base / 'Mimir', arcname='Mimir')
+    # Each platform packs its own copy of the sources, so the name says which. It must not start with "Mimir-":
+    # the update check looks for that when it picks an installer.
     for source in source_dir.glob('*.tar.gz'):
-        shutil.copy2(source, output / source.name)
-    shutil.copy2(ROOT / 'THIRD_PARTY_NOTICES.md', output)
+        shutil.copy2(source, output / f'source-{target}-{source.name}')
+    # The same line endings everywhere, so this file is identical in every platform's build.
+    notices = (ROOT / 'THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8')
+    (output / 'THIRD_PARTY_NOTICES.md').write_text(notices, encoding='utf-8', newline='\n')
     hashes = []
     for artifact in sorted(output.iterdir()):
         if artifact.is_file() and artifact.name != 'SHA256SUMS':
             hashes.append(f'{bundle.sha(artifact)}  {artifact.name}')
-    (output / 'SHA256SUMS').write_text('\n'.join(hashes) + '\n')
+    (output / 'SHA256SUMS').write_text('\n'.join(hashes) + '\n', encoding='utf-8', newline='\n')
     print(f'{"Unsigned preview" if args.preview else "Signed release candidate"} artifacts: {output}')
     print('Run installed conversion fixtures on this target before publishing. No release has been uploaded.')
 

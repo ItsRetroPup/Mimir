@@ -23,8 +23,7 @@ object Updates {
         // have an APK, so take the newest published release that has an installer for this platform.
         val platform = RuntimeBundle.platform()
         fun installer(release: JsonObject) = release["assets"]?.jsonArray?.firstOrNull {
-            val name = it.jsonObject["name"]?.jsonPrimitive?.content.orEmpty().lowercase()
-            platform in name && (name.endsWith(".dmg") || name.endsWith(".msi") || name.endsWith(".tar.gz"))
+            isInstaller(it.jsonObject["name"]?.jsonPrimitive?.content.orEmpty(), platform)
         }?.jsonObject?.get("browser_download_url")?.jsonPrimitive?.content
         val release = Json.parseToJsonElement(response.body()).jsonArray.map { it.jsonObject }.firstOrNull {
             it["draft"]?.jsonPrimitive?.boolean != true && it["prerelease"]?.jsonPrimitive?.boolean != true &&
@@ -34,6 +33,11 @@ object Updates {
         if (version == skipped || !newer(version, VERSION)) return null
         val asset = installer(release)
         return AvailableUpdate(version, release["body"]?.jsonPrimitive?.content.orEmpty(), asset ?: release.getValue("html_url").jsonPrimitive.content)
+    }
+    /** Releases also hold source code archives named after each platform, so the name must start with "Mimir-". */
+    internal fun isInstaller(fileName: String, platform: String): Boolean {
+        val name = fileName.lowercase()
+        return name.startsWith("mimir-") && platform in name && (name.endsWith(".dmg") || name.endsWith(".msi") || name.endsWith(".tar.gz"))
     }
     internal fun newer(candidate: String, current: String): Boolean {
         if (!Regex("\\d+\\.\\d+\\.\\d+").matches(candidate)) return false
