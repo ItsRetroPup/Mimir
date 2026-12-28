@@ -9,7 +9,6 @@ import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.RelativePaths
 import java.io.File
 import java.util.UUID
-import kotlin.concurrent.thread
 
 /**
  * Runs the Android-native CHDMan executable packaged at lib/<abi>/libchdman.so.
@@ -70,36 +69,17 @@ class ChdmanRunner(private val context: Context) {
                 val stagedFiles = inputs.keys
                 val stagedSource = File(workspace, source.name ?: error("Source image has no name."))
                 val output = File(workspace, File(operation.targetPath).name)
-                val process = ProcessBuilder(
-                    executable.absolutePath,
-                    operation.discType.commandName,
-                    "-i", stagedSource.name,
-                    "-o", output.absolutePath,
+                runConverterProcess(
+                    listOf(executable.absolutePath, operation.discType.commandName, "-i", stagedSource.name, "-o", output.absolutePath),
+                    workspace, "CHDMan failed to convert ${operation.sourcePath}.", cancellation, converterProgress,
                 )
-                    .directory(workspace)
-                    .redirectErrorStream(true)
-                    .start()
-                converterProgress?.invoke(0f)
-                var log = ""
-                val logReader = thread(start = true, isDaemon = true) {
-                    // An exception thrown on a plain thread like this one closes the whole app, so a read
-                // error (Stop closes the stream while it is being read) only ends the log here.
-                log = runCatching { readConverterOutput(process.inputStream, converterProgress, MAX_LOG_LENGTH) }.getOrDefault("")
-                }
-                while (process.isAlive) {
-                    if (cancellation?.shouldInterruptCurrentOperation() == true) {
-                        process.destroy()
-                        if (process.isAlive) process.destroyForcibly()
-                        logReader.join()
-                        throw OperationStoppedException("Conversion stopped by user.")
-                    }
-                    Thread.sleep(PROCESS_POLL_INTERVAL_MS)
-                }
-                logReader.join()
-                require(process.waitFor() == 0 && output.isFile) {
-                    "CHDMan failed to convert ${operation.sourcePath}.${if (log.isBlank()) "" else "\n$log"}"
-                }
-                converterProgress?.invoke(1f)
+                require(output.isFile) { "CHDMan failed to convert ${operation.sourcePath}." }
+                // CHDMan stores a checksum of the disc in the CHD. "verify" reads the whole file back against it.
+                runConverterProcess(
+                    listOf(executable.absolutePath, "verify", "-i", output.absolutePath),
+                    workspace, "The new CHD for ${operation.sourcePath} failed its check. The original was kept.", cancellation,
+                    onProgress?.slice(ConversionPhases.CONVERTED, ConversionPhases.VERIFIED),
+                )
 
                 // Both live in the cache, so a rename moves the output without a second full copy.
                 val retainedOutput = File(context.cacheDir, "chdman-output-${UUID.randomUUID()}.chd")
@@ -171,8 +151,6 @@ class ChdmanRunner(private val context: Context) {
 
     private companion object {
         const val EXECUTABLE_NAME = "libchdman.so"
-        const val MAX_LOG_LENGTH = 4_000
-        const val PROCESS_POLL_INTERVAL_MS = 100L
         val DESCRIPTOR_EXTENSIONS = setOf("cue", "gdi")
         val CUE_FILE_PATTERN = Regex("""(?im)^\s*FILE\s+"([^"]+)"""")
         val GDI_TRACK_PATTERN = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))""")

@@ -3,10 +3,12 @@ package pup.app.mimir.ui
 import android.net.Uri
 import pup.app.mimir.R
 import pup.app.mimir.data.OperationCancellation
+import pup.app.mimir.data.OperationStoppedException
 import pup.app.mimir.data.RomTreeRepository
 import pup.app.mimir.domain.ChangePlanner
 import pup.app.mimir.domain.ChdPlanner
 import pup.app.mimir.domain.ConverterTool
+import pup.app.mimir.domain.DiscTrackMoves
 import pup.app.mimir.domain.NativeConverterPlanner
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RomScanner
@@ -55,7 +57,11 @@ class ToolPlanBuilder(
                     shouldStop = shouldStop,
                 )
                 onProgressLabel(strings.plural(R.plurals.scan_checking_multidisc, entries.size, entries.size))
-                ChangePlanner.buildPlan(scanResult = RomScanner.scan(entries), preset = state.selectedPreset)
+                val plan = ChangePlanner.buildPlan(scanResult = RomScanner.scan(entries), preset = state.selectedPreset)
+                // A CUE or GDI only works beside its tracks, so read each sheet and move them together.
+                DiscTrackMoves.complete(plan, entries) { path ->
+                    if (shouldStop()) null else repository.readSmallTextFile(romUri, path)
+                }.also { if (shouldStop()) throw OperationStoppedException("Scan stopped by user.") }
             }
 
             ToolMode.RomZipper -> {

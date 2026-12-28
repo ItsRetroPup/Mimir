@@ -21,6 +21,10 @@ jobs:
             platform: windows-x64
     runs-on: ${{ matrix.os }}
     steps:
+      # Windows checks files out with CRLF line endings by default, which makes git refuse the
+      # LF-based patches in docs/ ("patch does not apply"). Keep LF everywhere.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -47,7 +51,7 @@ jobs:
         with:
           msystem: MINGW64
           update: true
-          install: git make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf mingw-w64-x86_64-libusb
+          install: git make mingw-w64-x86_64-toolchain mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf
       - name: Build native converters (Unix)
         if: runner.os != 'Windows'
         run: python scripts/build-native.py
@@ -55,7 +59,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: python scripts/build-native.py
-      - name: Collect non-system shared libraries
+      - name: Collect non-system shared libraries (Unix)
+        if: runner.os != 'Windows'
+        run: python scripts/collect-libraries.py build/native
+      # Must run inside MSYS2: the runner has other MinGW copies on its normal PATH, and a libstdc++ DLL from
+      # one of those does not match the compiler that built the tools, so they would not start.
+      - name: Collect non-system shared libraries (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
         run: python scripts/collect-libraries.py build/native
       - name: Assemble Python and runtime manifest
         env:

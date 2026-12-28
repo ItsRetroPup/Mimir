@@ -13,6 +13,7 @@ import pup.app.mimir.domain.ChdSystem
 import pup.app.mimir.domain.ConverterTool
 import pup.app.mimir.domain.RomEntry
 import pup.app.mimir.domain.SystemFolders
+import pup.app.mimir.domain.TextFiles
 import pup.app.mimir.domain.ThreeDsRom
 import pup.app.mimir.domain.ThreeDsRomState
 import pup.app.mimir.domain.ParamSfoParser
@@ -107,6 +108,12 @@ class RomTreeRepository(private val context: Context) {
             )
         }
     }
+
+    /** Text of a small file such as a CUE sheet, or null when it is missing, unreadable or too big to be one. */
+    fun readSmallTextFile(rootUri: Uri, relativePath: String): String? = runCatching {
+        val file = DocumentFile.fromTreeUri(context, rootUri)?.findRelative(relativePath)?.takeIf { it.length() <= MAX_TEXT_BYTES }
+        file?.let { context.contentResolver.openInputStream(it.uri)?.use { input -> TextFiles.decode(input.readBytes()) } }
+    }.getOrNull()
 
     /**
      * Scans compatible files in the selected root and system-specific child folders only.
@@ -579,6 +586,7 @@ class RomTreeRepository(private val context: Context) {
     }
 
     private companion object {
+        const val MAX_TEXT_BYTES = 4L * 1024 * 1024
         val CHILD_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,

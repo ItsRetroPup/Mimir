@@ -68,6 +68,11 @@ def write_manifest(bundle, target):
     (bundle / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
+def tools_for(target):
+    """Native tools in a platform's bundle. Windows has no dolphin-tool yet (Dolphin needs Visual Studio there)."""
+    return ('chdman', 'azahar-compress') if target.startswith('windows') else ('chdman', 'dolphin-tool', 'azahar-compress')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--native-dir', type=Path, default=ROOT / 'build/native')
@@ -83,7 +88,7 @@ def main():
     if bundle.exists():
         raise SystemExit(f'{bundle} already exists. Move it aside before rebuilding.')
     suffix = '.exe' if target.startswith('windows') else ''
-    for tool in ('chdman', 'dolphin-tool', 'azahar-compress'):
+    for tool in tools_for(target):
         if not (args.native_dir / (tool + suffix)).is_file():
             raise SystemExit(f'Missing native tool: {tool}. Run scripts/build-native.py first.')
     bundle.mkdir(parents=True)

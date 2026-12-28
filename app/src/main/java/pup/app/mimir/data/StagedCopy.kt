@@ -4,16 +4,19 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * One conversion has three steps: copy the source into the app cache, run the converter, and
- * write the result back to the ROM folder. Each step gets its own slice of the progress bar,
+ * One conversion has four steps: copy the source into the app cache, run the converter, check the
+ * result, and write it back to the ROM folder. Each step gets its own slice of the progress bar,
  * so the bar keeps moving while a large disc image is copied off a slow SD card.
  */
 object ConversionPhases {
     /** Copying the source into the cache fills 0% to 10%. */
     const val STAGED = 0.1f
 
-    /** The converter fills 10% to 90%; writing the output back fills the rest. */
-    const val CONVERTED = 0.9f
+    /** The converter fills 10% to 75%. */
+    const val CONVERTED = 0.75f
+
+    /** Checking the new file fills 75% to 90%; writing the output back fills the rest. */
+    const val VERIFIED = 0.9f
 }
 
 /** Maps a step's own 0..1 progress onto its slice of the whole bar, from [start] to [end]. */
