@@ -3,7 +3,7 @@
 from pathlib import Path
 from time import monotonic
 
-from nsz.Decompressor import decompress
+from nsz.Decompressor import decompress, verify as verify_package
 from nsz.nut import Keys
 
 
@@ -15,9 +15,12 @@ class _Cancelled(Exception):
 
 
 class _ProgressStatus(dict):
-    def __init__(self, callback):
+    def __init__(self, callback, start=0.0, share=1.0):
         super().__init__()
         self.callback = callback
+        # The part of the whole bar this step fills.
+        self.start = start
+        self.share = share
         self.last_report_time = 0.0
         self.last_report_processed = -1
 
@@ -35,7 +38,7 @@ class _ProgressStatus(dict):
         ):
             self.last_report_time = now
             self.last_report_processed = processed
-            self.callback.onProgress(min(max(processed / total, 0.0), 1.0))
+            self.callback.onProgress(self.start + self.share * min(max(processed / total, 0.0), 1.0))
 
 
 def _load_keys(keys_path):
@@ -57,13 +60,17 @@ def decompress_nsz(source_path, output_path, keys_path, callback):
     output = Path(output_path)
     extension = ".xci" if source.suffix.lower() == ".xcz" else ".nsp"
     generated_output = output.parent / f"{source.stem}{extension}"
-    status = _ProgressStatus(callback)
+    status = _ProgressStatus(callback, 0.5, 0.5)
 
     print(f"[Mimir NSZ] Starting {source.name}", flush=True)
     _load_keys(keys_path)
     callback.onProgress(0.0)
     if callback.isCancellationRequested():
         raise _Cancelled("Conversion stopped by user.")
+
+    # NSZ's decompress only prints a warning when a game inside is damaged and writes it out anyway. Its
+    # verify raises an error instead, so check first: nothing damaged is written, and the source is kept.
+    verify_package(source, False, True, False, None, [_ProgressStatus(callback, 0.0, 0.5), 0], None)
 
     decompress(
         source,

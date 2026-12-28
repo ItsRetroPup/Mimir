@@ -71,6 +71,7 @@ Current behaviour:
 - previews intended changes before applying them
 - requires confirmation before file operations
 - skips conflicts instead of blocking non-conflicting operations
+- moves the track files a `.cue` or `.gdi` names together with it, and leaves a game alone when a track is missing
 - applies deterministic frontend-specific output rules
 
 ### Frontend Presets
@@ -85,7 +86,7 @@ Current preset behaviour:
 ### RomZipper
 Select ZIP (the default) or 7z before scanning your ROM folder. Review the results and select
 which ROMs to archive. Mimir skips existing targets for the selected format and removes each
-original ROM after writing its archive. The conversion report shows how many ROMs were archived,
+original ROM only after reading the archive back and finding the same ROM inside. The conversion report shows how many ROMs were archived,
 the original and archive totals, and the size difference.
 
 Current supported extensions:
@@ -136,6 +137,10 @@ conversion immediately, or finish the current conversion and stop before the nex
 toggle deletes the successfully converted source image; for `.cue` and `.gdi` inputs it also deletes
 the same-folder track files referenced by that descriptor.
 
+Every new CHD is read back with `chdman verify`, and every new RVZ and ZCCI is compared with the
+original game inside it. If a check fails, the new file is discarded, the original is kept and the
+report says so. These checks make each conversion take longer.
+
 Mimir bundles the Android ARM64 CHDMan executable at
 `app/src/main/jniLibs/arm64-v8a/libchdman.so`, built from the official MAME source revision
 `ecf0add29f06ba131994dca5b88c3a0edf6c2ad8`. The C++ runtime is linked statically so CHDMan can be launched directly from Mimir's native-library directory. Mimir detects a
@@ -168,15 +173,16 @@ non-Xbox ISOs are left out.
 The conversion rewrites the XDVDFS game partition with directories and files packed contiguously,
 matching `extract-xiso -r`, and keeps the original file name. It is implemented in Kotlin and reads
 the source in place, so no cache copy of the image is needed. Each XISO is written to a temporary
-`.mimir-xiso` file beside its source; the original is deleted and the XISO renamed only after the
-write succeeds. Make sure the storage has room for one extra XISO while converting.
+`.mimir-xiso` file beside its source; the original is deleted and the XISO renamed only after
+every game file in the two has been compared. Make sure the storage has room for one extra XISO while converting.
 
 #### NSZ to NSP
 
 Mimir can decompress Nintendo Switch `.nsz` packages to `.nsp`. The converter uses the MIT-licensed
 NSZ 5.0.0 Python package through the embedded Chaquopy Python runtime, with Android ARM64 builds of
 `zstandard` and `pycryptodome`. Select a folder containing `.nsz` files directly or in a Switch subfolder
-(see [System folders](#system-folders)), scan it, and choose the packages to convert. Source `.nsz` files are
+(see [System folders](#system-folders)), scan it, and choose the packages to convert. Mimir checks each
+package with NSZ's verify first, so a damaged one is reported instead of converted. Source `.nsz` files are
 kept unless you enable **Delete original files**. NSZ requires a user-provided `prod.keys` file; use the
 **Import prod.keys** action on the NSZ to NSP page. Mimir copies the selected file into app-private
 storage so it remains available after restarts and does not depend on the original document

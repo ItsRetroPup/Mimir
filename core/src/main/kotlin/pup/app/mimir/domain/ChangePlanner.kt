@@ -95,7 +95,7 @@ object ChangePlanner {
     /** True when the playlist text names exactly the discs of this game (comments and blank lines ignored). */
     private fun playlistListsExactly(contents: String?, discSet: DiscGameSet): Boolean {
         if (contents == null) return false
-        val expected = discSet.entries.map { it.fileName }.filterNot { it.hasExtension("bin") }.toSet()
+        val expected = discSet.entries.map { it.fileName }.filterNot(::isTrackFile).toSet()
         val actual = contents.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
         return expected.isNotEmpty() && actual == expected
     }
@@ -108,7 +108,7 @@ object ChangePlanner {
             entry.sourcePath to RelativePaths.join(containerPath, entry.fileName)
         }
         val playlistContents = moves
-            .filterNot { (_, target) -> RelativePaths.nameOf(target).hasExtension("bin") }
+            .filterNot { (_, target) -> isTrackFile(RelativePaths.nameOf(target)) }
             .joinToString("\n") { (_, target) ->
                 RelativePaths.nameOf(target)
             }
@@ -129,7 +129,7 @@ object ChangePlanner {
             entry.sourcePath to RelativePaths.join(discFolder, entry.fileName)
         }
         val playlistContents = moves
-            .filterNot { (_, target) -> RelativePaths.nameOf(target).hasExtension("bin") }
+            .filterNot { (_, target) -> isTrackFile(RelativePaths.nameOf(target)) }
             .joinToString("\n") { (_, target) ->
                 val folderName = RelativePaths.nameOf(discFolder)
                 "$folderName/${RelativePaths.nameOf(target)}"
@@ -147,7 +147,7 @@ object ChangePlanner {
     private fun buildRootPlaylistWithoutMovesPlan(discSet: DiscGameSet): InternalPlan {
         val playlistPath = RelativePaths.join(discSet.parentPath, "${discSet.title}.m3u")
         val playlistContents = discSet.entries
-            .filterNot { it.fileName.hasExtension("bin") }
+            .filterNot { isTrackFile(it.fileName) }
             .joinToString("\n") { entry -> entry.fileName }
         return InternalPlan(
             createdDirectories = emptyList(),
@@ -182,6 +182,10 @@ object ChangePlanner {
         val playlistPath: String?,
         val playlistContents: String?,
     )
+
+    /** Track data belongs to its CUE or GDI, so it never goes in a playlist. */
+    private fun isTrackFile(name: String): Boolean =
+        name.hasExtension("bin") || RomScanner.trackSuffix.containsMatchIn(name.substringBeforeLast('.'))
 
     private fun String.hasExtension(extension: String): Boolean =
         substringAfterLast('.', missingDelimiterValue = "").equals(extension, ignoreCase = true)

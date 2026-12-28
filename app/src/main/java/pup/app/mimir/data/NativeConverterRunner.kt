@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import pup.app.mimir.data.OutputChecks.hex
 import pup.app.mimir.domain.StorageBudget
 import pup.app.mimir.domain.ConverterBackend
 import pup.app.mimir.domain.ConverterTool
@@ -12,8 +13,8 @@ import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.ThreeDsRom
 import pup.app.mimir.domain.ThreeDsRomState
 import java.io.File
+import java.security.DigestInputStream
 import java.util.UUID
-import kotlin.concurrent.thread
 
 /** Runs a bundled ARM64 command-line converter against a staged Storage Access Framework file. */
 class NativeConverterRunner(private val context: Context) {
@@ -41,34 +42,20 @@ class NativeConverterRunner(private val context: Context) {
         val workspace = File(context.cacheDir, "converter/${UUID.randomUUID()}")
         require(workspace.mkdirs()) { "Unable to prepare converter workspace." }
         try {
-            val stagedSource = stageSource(source, workspace, operation, cancellation, onProgress)
+            val (stagedSource, sourceDigest) = stageSource(source, workspace, operation, cancellation, onProgress)
             val converterProgress = onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED)
             val expectedOutput = File(workspace, File(operation.targetPath).name)
             val command = commandFor(operation.tool, executable, stagedSource, workspace, expectedOutput)
-            val process = ProcessBuilder(command)
-                .directory(workspace)
-                .redirectErrorStream(true)
-                .start()
-            converterProgress?.invoke(0f)
-            var outputLog = ""
-            val logReader = thread(start = true, isDaemon = true) {
-                // An exception thrown on a plain thread like this one closes the whole app, so a read
-                // error (Stop closes the stream while it is being read) only ends the log here.
-                outputLog = runCatching { readConverterOutput(process.inputStream, converterProgress) }.getOrDefault("")
+            val failure = "${operation.tool.displayName} failed to convert ${operation.sourcePath}."
+            runConverterProcess(command, workspace, failure, cancellation, converterProgress)
+            require(expectedOutput.isFile) { failure }
+            // The staged copy is no longer needed, and removing it makes room for the check.
+            stagedSource.delete()
+            val restoredDigest = restoredDigest(operation.tool, executable, expectedOutput, workspace, cancellation,
+                onProgress?.slice(ConversionPhases.CONVERTED, ConversionPhases.VERIFIED))
+            require(restoredDigest == sourceDigest) {
+                "The new ${operation.tool.badge} for ${operation.sourcePath} does not match the original. The original was kept."
             }
-            while (process.isAlive) {
-                if (cancellation?.shouldInterruptCurrentOperation() == true) {
-                    process.destroyForcibly()
-                    logReader.join()
-                    throw OperationStoppedException("Conversion stopped by user.")
-                }
-                Thread.sleep(PROCESS_POLL_INTERVAL_MS)
-            }
-            logReader.join()
-            require(process.waitFor() == 0 && expectedOutput.isFile) {
-                "${operation.tool.displayName} failed to convert ${operation.sourcePath}.${if (outputLog.isBlank()) "" else "\n$outputLog"}"
-            }
-            converterProgress?.invoke(1f)
             val retainedOutput = File(context.cacheDir, "converter-output-${UUID.randomUUID()}.${operation.tool.outputExtension}")
             require(expectedOutput.renameTo(retainedOutput)) { "Unable to retain converted output." }
             return ConversionResult(retainedOutput)
@@ -91,7 +78,7 @@ class NativeConverterRunner(private val context: Context) {
         try {
             val startedAt = System.nanoTime()
             Log.i(TAG, "NSZ conversion started: ${operation.sourcePath} (${source.length()} bytes)")
-            val stagedSource = stageSource(source, workspace, operation, cancellation, onProgress)
+            val (stagedSource, _) = stageSource(source, workspace, operation, cancellation, onProgress)
             val expectedOutput = File(workspace, File(operation.targetPath).name)
             val keysFile = File(context.filesDir, "nsz/prod.keys")
             require(keysFile.isFile && keysFile.length() > 0L) {
@@ -104,7 +91,7 @@ class NativeConverterRunner(private val context: Context) {
                 ConverterTool.XciXcz -> "compress_xci"
                 else -> error("${operation.tool.displayName} does not run in the embedded Python runtime.")
             }
-            val callback = NszConversionCallback(cancellation, onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.CONVERTED))
+            val callback = NszConversionCallback(cancellation, onProgress?.slice(ConversionPhases.STAGED, ConversionPhases.VERIFIED))
             if (!Python.isStarted()) {
                 Python.start(AndroidPlatform(context))
             }
@@ -148,7 +135,8 @@ class NativeConverterRunner(private val context: Context) {
 
     /**
      * Copies the source into the cache workspace, filling the first slice of the progress bar.
-     * Without this, a large image on an SD card sits at 0% for the whole copy.
+     * Without this, a large image on an SD card sits at 0% for the whole copy. Also returns the
+     * source's digest, worked out during the copy so the file is only read once.
      */
     private fun stageSource(
         source: DocumentFile,
@@ -156,17 +144,49 @@ class NativeConverterRunner(private val context: Context) {
         operation: FileOperation.ConvertWithTool,
         cancellation: OperationCancellation?,
         onProgress: ((Float) -> Unit)?,
-    ): File {
+    ): Pair<File, String> {
         val originalName = source.name ?: error("Source image has no name.")
         val stagedSource = File(workspace, originalName.substringBeforeLast('.') + "." + originalName.substringAfterLast('.').lowercase())
+        val digest = OutputChecks.newDigest()
         val progress = ByteProgress(source.length(), onProgress?.slice(0f, ConversionPhases.STAGED))
         context.contentResolver.openInputStream(source.uri).use { input ->
             requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
             stagedSource.outputStream().use { output ->
-                copyWithProgress(input, output, progress, cancellation?.let { it::shouldInterruptCurrentOperation })
+                copyWithProgress(DigestInputStream(input, digest), output, progress, cancellation?.let { it::shouldInterruptCurrentOperation })
             }
         }
-        return stagedSource
+        return stagedSource to digest.hex()
+    }
+
+    /** The digest of the game inside [output], worked out by the same tool that made it. */
+    private fun restoredDigest(
+        tool: ConverterTool,
+        executable: File,
+        output: File,
+        workspace: File,
+        cancellation: OperationCancellation?,
+        onProgress: ((Float) -> Unit)?,
+    ): String? {
+        val failure = "The new ${tool.badge} failed its check. The original was kept."
+        return when (tool) {
+            // DolphinTool can work out the digest of the disc inside an RVZ without unpacking it first.
+            ConverterTool.DolphinRvz -> OutputChecks.sha1In(
+                runConverterProcess(listOf(executable.absolutePath, "verify", "-i", output.absolutePath, "-a", "sha1"), workspace, failure, cancellation, onProgress),
+            )
+            // Azahar has no such command, so unpack the ROM again and read that.
+            ConverterTool.AzaharZcci -> {
+                val restoredFolder = File(workspace, "verify")
+                require(restoredFolder.mkdirs()) { "Unable to prepare converter workspace." }
+                runConverterProcess(listOf(executable.absolutePath, "-x", output.absolutePath, "-o", restoredFolder.absolutePath), workspace, failure, cancellation, onProgress)
+                val restored = requireNotNull(restoredFolder.listFiles()?.singleOrNull { it.isFile }) { failure }
+                restored.inputStream().use { input ->
+                    OutputChecks.digest(input) {
+                        if (cancellation?.shouldInterruptCurrentOperation() == true) throw OperationStoppedException("Conversion stopped by user.")
+                    }
+                }
+            }
+            else -> error("${tool.displayName} is not checked here.")
+        }
     }
 
     /**
@@ -203,7 +223,6 @@ class NativeConverterRunner(private val context: Context) {
 
     private companion object {
         const val TAG = "Mimir.NSZ"
-        const val PROCESS_POLL_INTERVAL_MS = 100L
     }
 }
 

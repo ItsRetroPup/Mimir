@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
+import pup.app.mimir.data.OutputChecks.hex
 import pup.app.mimir.domain.FileOperation
 import pup.app.mimir.domain.OperationPlan
 import pup.app.mimir.domain.RelativePaths
@@ -12,6 +13,7 @@ import pup.app.mimir.domain.StoragePeak
 import pup.app.mimir.domain.StorageStep
 import java.io.File
 import java.io.OutputStream
+import java.security.DigestInputStream
 
 class PlanExecutor(private val context: Context) {
     private val chdmanRunner = ChdmanRunner(context)
@@ -56,6 +58,9 @@ class PlanExecutor(private val context: Context) {
                             input.copyTo(output)
                         }
                     }
+                    // Never delete the original unless the whole copy arrived.
+                    try { requireComplete(target, sourceFile.length(), operation.targetPath) }
+                    catch (error: Exception) { target.delete(); throw error }
                     if (!sourceFile.delete()) {
                         error("Failed to remove original file: ${operation.sourcePath}")
                     }
@@ -98,6 +103,7 @@ class PlanExecutor(private val context: Context) {
                                 requireNotNull(output) { "Unable to write ${operation.targetPath}" }
                                 writeBack(conversion.output, output, onCurrentOperationProgress)
                             }
+                            requireComplete(target, conversion.output.length(), operation.targetPath)
                         } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytesBefore = conversion.originalSourcePaths
                             .filterNot { sourcePath ->
@@ -144,6 +150,7 @@ class PlanExecutor(private val context: Context) {
                                 requireNotNull(output) { "Unable to write ${operation.targetPath}" }
                                 writeBack(conversion.output, output, onCurrentOperationProgress)
                             }
+                            requireComplete(target, conversion.output.length(), operation.targetPath)
                         } catch (error: Exception) { target.delete(); throw error }
                         val sourceBytes = sourceSize(root, operation.sourcePath)
                         originalBytes += sourceBytes
@@ -211,6 +218,7 @@ class PlanExecutor(private val context: Context) {
         val checkStopped = {
             if (cancellation?.shouldInterruptCurrentOperation() == true) throw OperationStoppedException()
         }
+        val failedCheck = "${operation.targetPath} does not match the ROM. The original was kept."
         val parent = ensureDirectory(root, RelativePaths.parentOf(operation.targetPath))
         val name = RelativePaths.nameOf(operation.targetPath)
         require(parent.listFiles().none { it.name.equals(name, ignoreCase = true) }) {
@@ -220,17 +228,22 @@ class PlanExecutor(private val context: Context) {
             ?: error("Unable to create archive: ${operation.targetPath}")
         try {
             require(target.name == name) { "Unable to reserve archive name: ${operation.targetPath}" }
-            context.contentResolver.openInputStream(source.uri).use { input ->
-                requireNotNull(input) { "Unable to read ${operation.sourcePath}" }
+            val digest = OutputChecks.newDigest()
+            context.contentResolver.openInputStream(source.uri).use { stream ->
+                requireNotNull(stream) { "Unable to read ${operation.sourcePath}" }
+                // Fingerprints the ROM while it is read, to compare with what ended up in the archive.
+                val input = DigestInputStream(stream, digest)
                 if (operation.format == RomArchiveFormat.SevenZip) {
                     // 7z patches its header after compression, so it needs a seekable file.
                     val stagedArchive = File.createTempFile("rom-", ".7z", context.cacheDir)
                     try {
                         RomArchiveWriter.writeSevenZip(input, stagedArchive, operation.archiveEntryName, checkStopped)
+                        require(OutputChecks.sevenZipHolds(stagedArchive, operation.archiveEntryName, digest.hex(), checkStopped)) { failedCheck }
                         context.contentResolver.openOutputStream(target.uri, "w").use { output ->
                             requireNotNull(output) { "Unable to write ${operation.targetPath}" }
                             stagedArchive.inputStream().use { it.copyTo(output) }
                         }
+                        requireComplete(target, stagedArchive.length(), operation.targetPath)
                     } finally {
                         stagedArchive.delete()
                     }
@@ -239,6 +252,9 @@ class PlanExecutor(private val context: Context) {
                         requireNotNull(output) { "Unable to write ${operation.targetPath}" }
                         RomArchiveWriter.writeZip(input, output, operation.archiveEntryName, checkStopped)
                     }
+                    val matches = requireNotNull(context.contentResolver.openInputStream(target.uri)) { "Unable to read ${operation.targetPath}" }
+                        .use { OutputChecks.zipHolds(it, operation.archiveEntryName, digest.hex(), checkStopped) }
+                    require(matches) { failedCheck }
                 }
             }
             checkStopped()
@@ -283,8 +299,13 @@ class PlanExecutor(private val context: Context) {
      * bar. Stop isn't checked here, since stopping halfway would leave a broken file behind.
      */
     private fun writeBack(output: File, target: OutputStream, onProgress: ((Float) -> Unit)?) {
-        val progress = ByteProgress(output.length(), onProgress?.slice(ConversionPhases.CONVERTED, 1f))
+        val progress = ByteProgress(output.length(), onProgress?.slice(ConversionPhases.VERIFIED, 1f))
         output.inputStream().use { input -> copyWithProgress(input, target, progress) }
+    }
+
+    /** Fails when [target] is not exactly [expectedBytes] long, such as when a card was pulled out mid-write. */
+    private fun requireComplete(target: DocumentFile, expectedBytes: Long, path: String) {
+        require(target.length() == expectedBytes) { "$path was not written completely. The original was kept." }
     }
 
     private fun ensureDirectory(root: DocumentFile, relativePath: String): DocumentFile {

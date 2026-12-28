@@ -416,6 +416,10 @@ class DesktopIntegrationTest {
         val item = LibraryScanner().scan(ScanOptions(DesktopTool.Rvz, root)).items.single()
         ExecutionEngine(RuntimeBundle(Path.of(bundle!!)), AppStorage(root.resolve("state"))).execute(item, StopToken()) { _, _ -> }
         assertTrue(Files.exists(source)); assertTrue(Files.size(Path.of(item.target)) > 0)
+        // Android checks an RVZ this way (OutputChecks.sha1In): the SHA-1 DolphinTool prints must be the original ISO's.
+        val printed = ProcessRunner().run(listOf(RuntimeBundle(Path.of(bundle)).executable("dolphin-tool").toString(), "verify", "-i", item.target, "-a", "sha1"), root, StopToken(), { _, _ -> })
+        val expected = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+        assertTrue(printed, printed.lines().any { it.trim().equals(expected, true) })
     }
     @Test fun installedChdmanConvertsAndVerifiesDvd() {
         val executable = System.getenv("MIMIR_TEST_CHDMAN")
