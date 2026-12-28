@@ -21,6 +21,10 @@ jobs:
             platform: windows-x64
     runs-on: ${{ matrix.os }}
     steps:
+      # Windows checks files out with CRLF line endings by default, which makes git refuse the
+      # LF-based patches in docs/ ("patch does not apply"). Keep LF everywhere.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
