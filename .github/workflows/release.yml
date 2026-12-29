@@ -99,22 +99,27 @@ jobs:
     if: ${{ success() }}
     runs-on: ubuntu-22.04
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       # Patterns keep the big runtime tarballs (runtime-*, corresponding-source-*) out of the release;
       # the source archives we must publish are already copied into each desktop-* artifact.
       - uses: actions/download-artifact@v4
         with:
-          pattern: android-*
-          path: files
-          merge-multiple: true
+          name: android-apk
+          path: files/android-apk
       - uses: actions/download-artifact@v4
         with:
           pattern: desktop-*
           path: files
-          merge-multiple: true
+      # Each build lands in its own folder. This checks them, then makes one SHA256SUMS for the whole release.
+      - name: Check every build and write one checksum list
+        run: python scripts/combine-release.py files release
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           args=(--draft --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
                 --notes "Draft created by the release workflow. Edit the notes, then publish.")
-          gh release create "$GITHUB_REF_NAME" "${args[@]}" files/*
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" release/*
